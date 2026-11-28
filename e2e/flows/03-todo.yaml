@@ -17,6 +17,8 @@ name: To do shows the planted crops' jobs and ticks one
 - takeScreenshot: 05-todo
 - tapOn:
     id: "job-.*:tomato:indoor"
+# Maestro cannot read React Native's ticked state on iOS (run 46152049119: ticked and crossed out on screen, the
+# assertion still false), so the row staying put is checked here and the tick itself in the app's database by run.sh.
+- waitForAnimationToEnd
 - assertVisible:
     id: "job-.*:tomato:indoor"
-    checked: true
