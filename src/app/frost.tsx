@@ -1,0 +1,74 @@
+// Frost dates: the last spring frost and the first autumn frost, as a month and a day. Every date in the plan counts
+// from these. Rough starting points are offered for someone who doesn't know theirs; local dates are better.
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { attempt } from '@/components/attempt';
+import { Body, Button, Chip, Chips, H2, Muted, Screen, SwitchRow } from '@/components/ui';
+import { daysIn, longMonthDay, MON, monthDay, partsOf } from '@/lib/dates';
+import { PRESETS } from '@/lib/frost';
+import { setFrost, useData } from '@/lib/store';
+import { F, NUM, themed } from '@/theme';
+
+function DatePick({ label, value, onChange }: { label: string; value: string | null; onChange: (v: string | null) => void }) {
+  const st = useSt();
+  const p = value ? partsOf(value) : null;
+  const setMonth = (m: number) => onChange(monthDay(m, Math.min(p?.day ?? 15, daysIn(m))));
+  const setDay = (dd: number) => p && onChange(monthDay(p.month, dd));
+  const btn = (t: string, to: number, what: string) => {
+    const off = !p || to < 1 || to > daysIn(p.month);
+    return (
+      <Pressable onPress={() => !off && setDay(to)} disabled={off} accessibilityRole="button" accessibilityLabel={`${what}: ${label}`}
+        accessibilityState={{ disabled: off }} aria-disabled={off} style={({ pressed }) => [st.step, (pressed || off) && { opacity: off ? 0.35 : 0.7 }]}>
+        <Text style={st.stepText}>{t}</Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <H2>{label}</H2>
+      <Chips>{MON.map((m, i) => <Chip key={m} label={m} on={p?.month === i + 1} onPress={() => setMonth(i + 1)} />)}</Chips>
+      <View style={st.row}>
+        {btn('−', (p?.day ?? 1) - 1, 'A day earlier')}
+        <Text style={st.value} accessibilityLiveRegion="polite">{value ? longMonthDay(value) : 'Choose a month'}</Text>
+        {btn('+', (p?.day ?? 1) + 1, 'A day later')}
+      </View>
+      {value ? <Pressable onPress={() => onChange(null)} accessibilityRole="button" accessibilityLabel={`Clear ${label.toLowerCase()}`} hitSlop={8}><Muted>Clear</Muted></Pressable> : null}
+    </View>
+  );
+}
+
+export default function Frost() {
+  const d = useData();
+  const s = d.settings;
+  const [last, setLast] = useState(s.lastFrost);
+  const [first, setFirst] = useState(s.firstFrost);
+  const [none, setNone] = useState(s.noFrost);
+  const save = () => { if (attempt(() => setFrost({ lastFrost: last, firstFrost: first, noFrost: none }))) router.back(); };
+
+  return (
+    <Screen edges={['left', 'right', 'bottom']}>
+      <Body>Your sowing and planting dates count from the average date of your last spring frost, and of your first autumn frost.</Body>
+      <SwitchRow label="No frost where I garden" value={none} onChange={setNone} testID="no-frost" hint="Turns off the dated calendar" />
+      {!none ? (
+        <>
+          <DatePick label="Last spring frost" value={last} onChange={setLast} />
+          <DatePick label="First autumn frost" value={first} onChange={setFirst} />
+          <H2>Don&apos;t know yours?</H2>
+          <Muted>Rough starting points. A local seed catalogue, garden centre or weather service knows your area better.</Muted>
+          <Chips>{PRESETS.map(p => <Chip key={p.id} label={p.label} on={last === p.last && first === p.first} onPress={() => { setLast(p.last); setFirst(p.first); }}
+            hint={`Last frost ${longMonthDay(p.last)}, first frost ${longMonthDay(p.first)}`} />)}</Chips>
+        </>
+      ) : null}
+      <Button label="Save" big onPress={save} />
+    </Screen>
+  );
+}
+
+const useSt = themed(c => StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  step: { width: 52, height: 48, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontSize: 24, fontWeight: '600', color: c.text },
+  value: { flex: 1, textAlign: 'center', fontFamily: F.sans, fontSize: 19, fontWeight: '600', color: c.text, ...NUM },
+}));

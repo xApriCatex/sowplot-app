@@ -1,0 +1,23 @@
+# Deleting the bed (after the confirm) takes its squares with it and leaves the empty garden.
+# run.sh then checks the database holds no bed and no square.
+appId: app.sowplot
+name: Delete the bed
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Bed 1.*"
+    timeout: 60000
+- tapOn: "Bed 1.*"
+- scrollUntilVisible:
+    element: "Delete this bed"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Delete this bed"
+- extendedWaitUntil:
+    visible: "Delete Bed 1?"
+    timeout: 15000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "No beds yet.*"
+    timeout: 15000
+- takeScreenshot: 09-after-delete

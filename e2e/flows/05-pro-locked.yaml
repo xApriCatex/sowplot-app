@@ -1,0 +1,24 @@
+# Without Pro: Settings opens the Pro page (what it adds, what stays free, Restore). Purchases cannot complete on the
+# simulator, so nothing is bought.
+appId: app.sowplot
+name: Pro is offered, not forced
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 60000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Sowplot Pro.*"
+    timeout: 15000
+- takeScreenshot: 07-settings
+- tapOn: "Sowplot Pro.*"
+- extendedWaitUntil:
+    visible: "What Pro adds"
+    timeout: 15000
+- assertVisible: "Free, with or without Pro"
+- scrollUntilVisible:
+    element: "Restore purchase"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: 08-pro-locked

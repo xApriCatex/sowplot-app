@@ -1,0 +1,199 @@
+// The garden in memory, mirrored to storage on every change. Screens read it with useData() and refresh by themselves.
+// Copied from Spokeshelf's store: a read that fails never lets an empty stand-in save over the real garden.
+import { useSyncExternalStore } from 'react';
+
+import type { Crop } from './crops';
+import * as db from './db';
+import { cropOf, resized } from './garden';
+import {
+  type Bed, blank, type Data, FREE_BEDS, isOwnCrop, MAX_BEDS, NAME_MAX, newId, okSide, OWN_MAX, type Planting, type Settings, VARIETY_MAX,
+} from './model';
+import { isPro, NEEDS_PRO } from './pro';
+
+export const SAVE_FAILED = "Couldn't save: there may be no room left on this phone. Nothing was changed. Free up some space and try again.";
+export const READ_FAILED = "Sowplot couldn't open your garden, so it isn't saving anything in case that overwrites it. Close Sowplot fully and open it again.";
+export const READ_BACK = 'Your garden is back. Nothing was changed; please do that again.';
+
+let readFailed = false;
+let justRecovered = false;
+
+function store<T>(step: () => T): T {
+  if (readFailed && !retryRead()) throw new Error(READ_FAILED);
+  if (justRecovered) { justRecovered = false; throw new Error(READ_BACK); }
+  try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
+}
+
+function firstRead(): Data {
+  try { return db.loadAll(); } catch (e) { console.warn('storage read', e); readFailed = true; return blank(); }
+}
+let data: Data = firstRead();
+const listeners = new Set<() => void>();
+
+export function retryRead(): boolean {
+  if (!readFailed) return true;
+  try { data = db.loadAll(); } catch { return false; }
+  readFailed = false; justRecovered = true;
+  setNotice({ readFailed: false, problem: db.loadProblem() });
+  listeners.forEach(l => l());
+  return true;
+}
+
+function commit(next: Partial<Data>) {
+  data = { ...data, ...next };
+  listeners.forEach(l => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+}
+
+export const onChange = (l: () => void) => subscribe(l);
+export const useData = (): Data => useSyncExternalStore(subscribe, () => data, () => data);
+export const getData = (): Data => data;
+/** True while the saved garden could not be read. */
+export const gardenUnreadable = () => readFailed;
+
+type Notice = { flash: { text: string; at: number } | null; problem: number; readFailed: boolean };
+let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), readFailed };
+function setNotice(n: Partial<Notice>) { notice = { ...notice, ...n }; }
+export const useNotices = (): Notice => useSyncExternalStore(subscribe, () => notice, () => notice);
+export function dismissProblem() { setNotice({ problem: 0 }); commit({}); }
+export function setFlash(text: string) { setNotice({ flash: { text, at: Date.now() } }); commit({}); }
+
+const cleanName = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max);
+
+// ---- beds ----
+/** Whether one more bed can be added now (free: up to FREE_BEDS). */
+export const canAddBed = (d: Data = data, pro = isPro()) => d.beds.length < (pro ? MAX_BEDS : FREE_BEDS);
+
+/** A new bed, empty. Its name defaults to "Bed 1", "Bed 2"... */
+export function addBed(cols: number, rows: number, name = ''): Bed {
+  if (!okSide(cols) || !okSide(rows)) throw new Error('A bed is 1 to 12 squares each way.');
+  if (data.beds.length >= MAX_BEDS) throw new Error(`Sowplot holds up to ${MAX_BEDS} beds.`);
+  if (!canAddBed()) throw new Error(NEEDS_PRO.beds);
+  let n = data.beds.length + 1;
+  while (data.beds.some(b => b.name === `Bed ${n}`)) n++;
+  const now = Date.now();
+  const b: Bed = { id: newId(), name: cleanName(name, NAME_MAX) || `Bed ${n}`, cols, rows, createdAt: now, updatedAt: now };
+  store(() => db.put('bed', b.id, b));
+  commit({ beds: [...data.beds, b] });
+  return b;
+}
+
+/** Renames and resizes a bed. Squares keep their row and column; squares that no longer fit are cleared. */
+export function updateBed(id: string, next: { name: string; cols: number; rows: number }) {
+  const b = data.beds.find(x => x.id === id);
+  if (!b) throw new Error('That bed has been deleted.');
+  if (!okSide(next.cols) || !okSide(next.rows)) throw new Error('A bed is 1 to 12 squares each way.');
+  const nb: Bed = { ...b, name: cleanName(next.name, NAME_MAX) || b.name, cols: next.cols, rows: next.rows, updatedAt: Date.now() };
+  const { kept, lost } = b.cols === nb.cols && b.rows === nb.rows ? { kept: [], lost: [] } : resized(b, nb.cols, nb.rows, data.plantings);
+  store(() => db.batch(() => {
+    db.put('bed', nb.id, nb);
+    db.del('planting', lost.map(p => p.id));
+    kept.forEach(p => db.put('planting', p.id, p));
+  }));
+  const moved = new Map(kept.map(p => [p.id, p]));
+  const gone = new Set(lost.map(p => p.id));
+  commit({ beds: data.beds.map(x => (x.id === id ? nb : x)), plantings: data.plantings.filter(p => !gone.has(p.id)).map(p => moved.get(p.id) ?? p) });
+}
+
+export function deleteBed(id: string) {
+  const gone = data.plantings.filter(p => p.bedId === id).map(p => p.id);
+  store(() => db.batch(() => { db.del('planting', gone); db.del('bed', [id]); }));
+  commit({ beds: data.beds.filter(b => b.id !== id), plantings: data.plantings.filter(p => p.bedId !== id) });
+}
+
+// ---- squares ----
+/** Plants a crop in the given squares of a bed. A square that already has this crop keeps its variety. */
+export function plant(bedId: string, cells: readonly number[], crop: string) {
+  const b = data.beds.find(x => x.id === bedId);
+  if (!b) throw new Error('That bed has been deleted.');
+  if (!cropOf(crop, data.own)) throw new Error('That crop has been deleted.');
+  const ok = [...new Set(cells)].filter(c => Number.isInteger(c) && c >= 0 && c < b.cols * b.rows);
+  if (!ok.length) return;
+  const now = Date.now();
+  const byCell = new Map(data.plantings.filter(p => p.bedId === bedId).map(p => [p.cell, p]));
+  const put: Planting[] = ok.map(cell => {
+    const old = byCell.get(cell);
+    return old ? { ...old, crop, variety: old.crop === crop ? old.variety : '', updatedAt: now } : { id: newId(), bedId, cell, crop, variety: '', updatedAt: now };
+  });
+  store(() => db.batch(() => put.forEach(p => db.put('planting', p.id, p))));
+  const ids = new Set(put.map(p => p.id));
+  commit({ plantings: [...data.plantings.filter(p => !ids.has(p.id)), ...put] });
+}
+
+export function clearSquares(bedId: string, cells: readonly number[]) {
+  const set = new Set(cells);
+  const gone = data.plantings.filter(p => p.bedId === bedId && set.has(p.cell));
+  if (!gone.length) return;
+  store(() => db.del('planting', gone.map(p => p.id)));
+  const ids = new Set(gone.map(p => p.id));
+  commit({ plantings: data.plantings.filter(p => !ids.has(p.id)) });
+}
+
+export function setVariety(bedId: string, cell: number, variety: string) {
+  const p = data.plantings.find(x => x.bedId === bedId && x.cell === cell);
+  if (!p) throw new Error('That square has been cleared.');
+  const v = cleanName(variety, VARIETY_MAX);
+  if (v === p.variety) return;
+  const next = { ...p, variety: v, updatedAt: Date.now() };
+  store(() => db.put('planting', next.id, next));
+  commit({ plantings: data.plantings.map(x => (x.id === p.id ? next : x)) });
+}
+
+// ---- jobs ----
+/** Ticks jobs done (with today's date) or not done. */
+export function tick(keys: readonly string[], on: boolean, todayIso: string) {
+  const change = keys.filter(k => !!data.done[k] !== on);
+  if (!change.length) return;
+  store(() => db.batch(() => { if (on) change.forEach(k => db.put('done', k, todayIso)); else db.del('done', change); }));
+  const done = { ...data.done };
+  change.forEach(k => { if (on) done[k] = todayIso; else delete done[k]; });
+  commit({ done });
+}
+
+// ---- own crops (Pro to add; editing and deleting stay free) ----
+export function saveOwnCrop(c: Omit<Crop, 'id' | 'own'> & { id?: string }): Crop {
+  const editing = c.id ? data.own.find(x => x.id === c.id) : undefined;
+  if (c.id && !editing) throw new Error('That crop has been deleted.');
+  if (!editing && !isPro()) throw new Error(NEEDS_PRO.own);
+  if (!editing && data.own.length >= OWN_MAX) throw new Error(`Sowplot holds up to ${OWN_MAX} of your own crops.`);
+  const name = cleanName(c.name, NAME_MAX);
+  const next: Crop = { ...c, id: editing?.id ?? `own-${newId()}`, name, short: cleanName(c.short, 3) || name.slice(0, 2), own: true };
+  if (!isOwnCrop(next)) throw new Error('Give the crop a name, and check its numbers.');
+  store(() => db.put('own', next.id, next));
+  commit({ own: editing ? data.own.map(x => (x.id === next.id ? next : x)) : [...data.own, next] });
+  return next;
+}
+
+/** Deletes an own crop and clears the squares it was planted in. */
+export function deleteOwnCrop(id: string) {
+  const gone = data.plantings.filter(p => p.crop === id).map(p => p.id);
+  store(() => db.batch(() => { db.del('planting', gone); db.del('own', [id]); }));
+  const ids = new Set(gone);
+  commit({ own: data.own.filter(c => c.id !== id), plantings: data.plantings.filter(p => !ids.has(p.id)) });
+}
+
+// ---- settings ----
+export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  if (Object.is(data.settings[key], value)) return;
+  store(() => db.put('setting', key, value));
+  commit({ settings: { ...data.settings, [key]: value } });
+}
+
+/** Both frost dates at once (or "no frost"), so the calendar never shows a half-changed pair. */
+export function setFrost(next: Pick<Settings, 'lastFrost' | 'firstFrost' | 'noFrost'>) {
+  store(() => db.batch(() => {
+    db.put('setting', 'lastFrost', next.lastFrost);
+    db.put('setting', 'firstFrost', next.firstFrost);
+    db.put('setting', 'noFrost', next.noFrost);
+  }));
+  commit({ settings: { ...data.settings, ...next } });
+}
+
+/** Restoring a backup, or deleting everything: the whole garden replaced in one step. */
+export function replaceGarden(next: Data) {
+  store(() => db.replaceAll(next));
+  commit(next);
+}

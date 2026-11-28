@@ -1,0 +1,38 @@
+# Planting: tomato in the first square (found by search), carrot in the second; the bed shows 2 of 16 planted.
+# run.sh then checks the database holds exactly those two squares.
+appId: app.sowplot
+name: Plant two squares
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Bed 1.*"
+    timeout: 60000
+- tapOn: "Bed 1.*"
+- extendedWaitUntil:
+    visible: ".*0 of 16 squares planted"
+    timeout: 15000
+- tapOn:
+    id: "square-0"
+- extendedWaitUntil:
+    visible: "Search crops"
+    timeout: 15000
+- tapOn: "Search crops"
+- inputText: "tomato"
+- tapOn:
+    id: "crop-tomato"
+- extendedWaitUntil:
+    visible: ".*1 of 16 squares planted"
+    timeout: 15000
+- tapOn:
+    id: "square-1"
+- extendedWaitUntil:
+    visible: "Search crops"
+    timeout: 15000
+- tapOn: "Search crops"
+- inputText: "carrot"
+- tapOn:
+    id: "crop-carrot"
+- extendedWaitUntil:
+    visible: ".*2 of 16 squares planted"
+    timeout: 15000
+- takeScreenshot: 04-bed-planted

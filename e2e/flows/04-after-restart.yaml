@@ -1,0 +1,12 @@
+# Closed and opened again: the bed, its two squares and the frost dates are all still there.
+appId: app.sowplot
+name: The plan survives a restart
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Bed 1.*"
+    timeout: 60000
+- assertVisible: "Last frost April 20.*"
+- assertVisible: ".*2 of 16 squares.*"
+- takeScreenshot: 06-after-restart

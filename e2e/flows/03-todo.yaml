@@ -1,0 +1,21 @@
+# The To do list has the tomato's indoor sowing, dated from the frost dates; ticking it marks it done.
+# run.sh then checks the database holds that one tick.
+appId: app.sowplot
+name: To do shows the planted crops' jobs and ticks one
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "To do"
+    timeout: 60000
+- tapOn: "To do"
+- scrollUntilVisible:
+    element:
+      id: "job-.*:tomato:indoor"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: 05-todo
+- tapOn:
+    id: "job-.*:tomato:indoor"
+- assertVisible:
+    id: "job-.*:tomato:indoor"
+    checked: true
