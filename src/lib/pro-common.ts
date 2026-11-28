@@ -1,5 +1,5 @@
 // Shared between the phone (pro.native.ts) and the browser preview (pro.ts). Copied from Plainbill's unlock-common.ts.
-import { FREE_BEDS } from './model';
+import { FREE_BEDS, MAX_BEDS } from './model';
 
 export const SKU = 'sowplot.pro';
 
@@ -18,14 +18,14 @@ export type RestoreResult = 'restored' | 'none' | 'failed';
 
 /** What Pro adds, in the words the paywall and every "needs Pro" message use. */
 export const PRO_FEATURES = [
-  `As many beds as you like (free has ${FREE_BEDS})`,
-  'Your own crops and varieties, with their own spacing and timing',
+  `Up to ${MAX_BEDS} beds (free has ${FREE_BEDS})`,
+  'Your own crops, with their own spacing and timing',
   'A printable plan of every bed, with its sowing and planting dates',
 ] as const;
 
 /** What stays free for everyone, said on the Pro screen. */
 export const FREE_FOREVER = [
-  `${FREE_BEDS} beds of any size up to 12 × 12, with every square planted as you like`,
+  `${FREE_BEDS} beds of any size up to 12 × 12, with every square planted as you like and its variety written on it`,
   'The whole crop list, with plants per square for each',
   'Your sowing and planting calendar and to-do list, from your own frost dates',
   'Backup to a file and restore, for a new phone',
@@ -34,7 +34,8 @@ export const FREE_FOREVER = [
 
 export const NEEDS_PRO = {
   beds: `More than ${FREE_BEDS} beds is part of Sowplot Pro. Your beds and everything in them stay yours either way.`,
-  own: 'Your own crops are part of Sowplot Pro. Every crop in the list stays free.',
+  own: 'Your own crops are part of Sowplot Pro. Every crop in the list, and writing a variety on any square, stays free.',
+  full: `Sowplot holds up to ${MAX_BEDS} beds. Delete or reuse a bed to add another.`,
   print: 'The printable plan is part of Sowplot Pro.',
 } as const;
 

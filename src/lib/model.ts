@@ -1,5 +1,5 @@
 // What Sowplot keeps: beds, what is planted in each square, the jobs ticked off, the gardener's own crops, settings.
-import { type Crop, type Group, type Hardiness, type Step } from './crops';
+import { type Crop, CROPS, type Group, type Hardiness, type Step } from './crops';
 import { okMonthDay } from './dates';
 
 export type Bed = { id: string; name: string; cols: number; rows: number; createdAt: number; updatedAt: number };
@@ -42,12 +42,12 @@ export const okSide = (v: unknown): v is number => int(v, MIN_SIDE, MAX_SIDE);
 
 export function isBed(b: unknown): b is Bed {
   const x = b as Bed;
-  return !!x && str(x.id) && !!x.id && str(x.name) && okSide(x.cols) && okSide(x.rows) && num(x.createdAt) && num(x.updatedAt);
+  return !!x && str(x.id) && !!x.id && str(x.name) && !!x.name.trim() && x.name.length <= NAME_MAX && okSide(x.cols) && okSide(x.rows) && num(x.createdAt) && num(x.updatedAt);
 }
 
 export function isPlanting(p: unknown): p is Planting {
   const x = p as Planting;
-  return !!x && str(x.id) && !!x.id && str(x.bedId) && int(x.cell, 0, MAX_SIDE * MAX_SIDE - 1) && str(x.crop) && !!x.crop && str(x.variety) && num(x.updatedAt);
+  return !!x && str(x.id) && !!x.id && str(x.bedId) && int(x.cell, 0, MAX_SIDE * MAX_SIDE - 1) && str(x.crop) && !!x.crop && str(x.variety) && x.variety.length <= VARIETY_MAX && num(x.updatedAt);
 }
 
 const STEPS: Step[] = ['indoor', 'transplant', 'sow', 'plant'];
@@ -58,12 +58,31 @@ export function isOwnCrop(c: unknown): c is Crop {
   const x = c as Crop;
   return !!x && str(x.id) && x.id.startsWith('own-') && str(x.name) && !!x.name.trim() && str(x.short) && GROUPS.includes(x.group)
     && int(x.tint, 0, 6) && num(x.perSquare) && x.perSquare > 0 && x.perSquare <= 64 && HARD.includes(x.hardiness)
-    && Array.isArray(x.timings) && x.timings.length <= 4
-    && x.timings.every(t => !!t && STEPS.includes(t.step) && int(t.weeks, -26, 26) && (t.from === 'last' || t.from === 'first'))
+    && Array.isArray(x.timings) && x.timings.every(t => !!t && STEPS.includes(t.step) && int(t.weeks, -26, 26) && t.from === 'last')
+    && okOwnTimings(x.timings)
     && (x.harvestDays === null || int(x.harvestDays, 1, 400)) && str(x.note) && x.own === true;
 }
 
-export const isDone = (k: unknown, v: unknown) => str(k) && /^\d{4}:[a-z0-9-]+:(indoor|transplant|sow|plant|harvest)$/.test(k) && str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** A real calendar day, YYYY-MM-DD (2027-02-30 is not one). */
+const realDay = (v: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+/** The timings an own crop can have (the shapes its editor makes): one sowing or planting, or starting indoors then
+ * planting out at least a week later. */
+function okOwnTimings(t: Crop['timings']): boolean {
+  if (t.length === 1) return t[0].step === 'sow' || t[0].step === 'plant';
+  return t.length === 2 && t[0].step === 'indoor' && t[1].step === 'transplant' && t[0].weeks < t[1].weeks;
+}
+
+export const isDone = (k: unknown, v: unknown) => str(k) && /^\d{4}:[a-z0-9-]+:(indoor|transplant|sow|plant|harvest)$/.test(k) && str(v) && realDay(v);
+
+/** Keeps the first of each id: a second row with the same id would silently replace the first in storage. */
+function firstById<T extends { id: string }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter(x => (seen.has(x.id) ? false : (seen.add(x.id), true)));
+}
 
 /** Settings with every damaged or missing value put back to its default. */
 export function cleanSettings(raw: Record<string, unknown>): Settings {
@@ -80,18 +99,19 @@ type Raw = { beds?: unknown[]; plantings?: unknown[]; done?: unknown; own?: unkn
 
 /** Keeps only what makes sense, and counts the rest (a damaged file) so the app can say so. */
 export function checkData(raw: Raw): { data: Data; bad: number } {
-  const beds = (raw.beds ?? []).filter(isBed);
+  const beds = firstById((raw.beds ?? []).filter(isBed)).slice(0, MAX_BEDS);
   const bedById = new Map(beds.map(b => [b.id, b]));
+  const own = firstById((raw.own ?? []).filter(isOwnCrop)).slice(0, OWN_MAX);
+  const known = new Set([...CROPS.map(c => c.id), ...own.map(c => c.id)]);
   // A square outside its bed (or of a bed that is gone) is damage too; one square holds one planting.
   const seen = new Set<string>();
-  const plantings = (raw.plantings ?? []).filter(isPlanting).filter(p => {
+  const plantings = firstById((raw.plantings ?? []).filter(isPlanting)).filter(p => {
     const b = bedById.get(p.bedId);
     const k = `${p.bedId}:${p.cell}`;
-    if (!b || p.cell >= b.cols * b.rows || seen.has(k)) return false;
+    if (!b || p.cell >= b.cols * b.rows || seen.has(k) || !known.has(p.crop)) return false;
     seen.add(k);
     return true;
   });
-  const own = (raw.own ?? []).filter(isOwnCrop);
   const rawDone = raw.done && typeof raw.done === 'object' && !Array.isArray(raw.done) ? raw.done as Record<string, unknown> : {};
   const done: Record<string, string> = {};
   for (const [k, v] of Object.entries(rawDone)) if (isDone(k, v)) done[k] = v as string;

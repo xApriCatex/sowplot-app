@@ -1,7 +1,7 @@
 // Working things out from what is saved: which crop a square holds, how many plants that makes, and this season's
 // jobs counted from the gardener's frost dates. Pure functions, so the screens and the tests share them.
-import { byName, type Crop, CROPS, plantsIn, type Step } from './crops';
-import { addDays, daysBetween, frostsOf, seasonOf, weekStart } from './dates';
+import { byName, type Crop, CROPS, plantsIn, type Step, STEP_NAMES } from './crops';
+import { addDays, daysBetween, frostsOf, seasonEnd, seasonOf, weekStart } from './dates';
 import type { Bed, Data, Planting, Settings } from './model';
 
 const builtIn = new Map(CROPS.map(c => [c.id, c]));
@@ -20,6 +20,13 @@ export function allCrops(own: readonly Crop[]): Crop[] {
 export const perSquareShort = (perSquare: number) => (perSquare >= 1 ? String(Math.round(perSquare)) : perSquare >= 0.5 ? '½' : perSquare >= 0.25 ? '¼' : `1/${Math.round(1 / perSquare)}`);
 
 export const cellOf = (b: Pick<Bed, 'cols'>, row: number, col: number) => row * b.cols + col;
+
+/** Square numbers from a link ("0,4,5"): all of them inside the bed, or none at all (a damaged link plants nothing). */
+export function parseCells(raw: unknown, b: Pick<Bed, 'cols' | 'rows'> | undefined): number[] {
+  if (!b || typeof raw !== 'string' || !/^\d{1,3}(,\d{1,3})*$/.test(raw)) return [];
+  const cells = [...new Set(raw.split(',').map(Number))];
+  return cells.every(n => n < b.cols * b.rows) ? cells : [];
+}
 
 /** The squares of one bed, by square number. */
 export function squaresOf(bedId: string, plantings: readonly Planting[]): Map<number, Planting> {
@@ -66,7 +73,36 @@ export function grown(d: Pick<Data, 'beds' | 'plantings' | 'own'>): Grown[] {
 }
 
 export type JobStep = Step | 'harvest';
-export type Job = { key: string; crop: Crop; step: JobStep; date: string; plants: number; squares: number };
+/** `frostLate`: a frost-tender crop whose first picking falls after the first autumn frost, so it may never ripen. */
+export type Job = { key: string; crop: Crop; step: JobStep; date: string; plants: number; squares: number; frostLate: boolean };
+
+/** What a step is called: flowers have "First flowers", food crops "First picking". */
+export const stepLabel = (crop: Pick<Crop, 'group'>, step: JobStep) =>
+  step === 'harvest' ? (crop.group === 'flower' ? 'First flowers' : 'First picking') : STEP_NAMES[step];
+
+export type Dated = { step: JobStep; date: string; key: string; frostLate: boolean };
+
+/**
+ * A crop's dated jobs for the season being planned, plus the jobs of last season that fall after it ended (garlic
+ * planted last autumn is still picked next summer), with last season's keys so their ticks stay.
+ */
+export function seasonJobs(crop: Crop, todayIso: string, s: Pick<Settings, 'lastFrost' | 'firstFrost' | 'noFrost'>): { season: number; jobs: Dated[]; undated: boolean } {
+  const season = seasonOf(todayIso, s.lastFrost, s.firstFrost);
+  const out: Dated[] = [];
+  let undated = false;
+  const add = (sn: number, keep: (date: string) => boolean) => {
+    const first = frostsOf(sn, s.lastFrost, s.firstFrost).first;
+    for (const { step, date } of cropDates(crop, sn, s)) {
+      if (!date) { if (sn === season) undated = true; continue; }
+      if (!keep(date)) continue;
+      out.push({ step, date, key: jobKey(sn, crop.id, step), frostLate: step === 'harvest' && crop.hardiness === 'tender' && !!first && date > first });
+    }
+  };
+  const prevEnd = seasonEnd(season - 1, s.lastFrost, s.firstFrost);
+  add(season - 1, date => date > prevEnd);
+  add(season, () => true);
+  return { season, jobs: out, undated };
+}
 
 export const jobKey = (season: number, crop: string, step: JobStep) => `${season}:${crop}:${step}`;
 
@@ -100,10 +136,9 @@ export function plan(d: Data, todayIso: string): Plan {
   const jobs: Job[] = [];
   const undated: Crop[] = [];
   for (const x of g) {
-    for (const { step, date } of cropDates(x.crop, season, s)) {
-      if (date) jobs.push({ key: jobKey(season, x.crop.id, step), crop: x.crop, step, date, plants: x.plants, squares: x.squares });
-      else if (!undated.includes(x.crop)) undated.push(x.crop);
-    }
+    const r = seasonJobs(x.crop, todayIso, s);
+    for (const j of r.jobs) jobs.push({ ...j, crop: x.crop, plants: x.plants, squares: x.squares });
+    if (r.undated) undated.push(x.crop);
   }
   jobs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : byName(a.crop, b.crop)));
   return { kind: 'jobs', season, jobs, undated };
@@ -115,15 +150,15 @@ export type Week = { start: string; jobs: Job[] };
  * The to-do list: jobs from earlier weeks that are not ticked ("late"), then this week and every later week. Ticked
  * jobs from earlier weeks are only counted.
  */
-export function weeks(jobs: readonly Job[], done: Record<string, string>, todayIso: string): { late: Job[]; weeks: Week[]; doneEarlier: number } {
+export function weeks(jobs: readonly Job[], done: Record<string, string>, todayIso: string): { late: Job[]; weeks: Week[]; doneEarlier: Job[] } {
   const thisWeek = weekStart(todayIso);
   const late: Job[] = [];
-  let doneEarlier = 0;
+  const doneEarlier: Job[] = [];
   const by = new Map<string, Job[]>();
   for (const j of jobs) {
     const w = weekStart(j.date);
     if (w < thisWeek) {
-      if (done[j.key]) doneEarlier++;
+      if (done[j.key]) doneEarlier.push(j);
       else late.push(j);
       continue;
     }

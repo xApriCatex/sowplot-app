@@ -53,16 +53,25 @@ export function weekStart(iso: string): string {
   return addDays(iso, -((day + 6) % 7));
 }
 
-/** "Apr 15" or, with the year, "Apr 15, 2027". */
-export function short(iso: string, withYear = false): string {
-  const s = `${MON[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
-  return withYear ? `${s}, ${iso.slice(0, 4)}` : s;
+/** Dates in the phone's own language and order ("15 Apr" in the UK, "Apr 15" in the US), Gregorian, falling back to
+ * English month names where the phone gives no date formats. */
+function fmt(d: Date, o: Intl.DateTimeFormatOptions, fallback: string): string {
+  try { return new Intl.DateTimeFormat(undefined, { ...o, calendar: 'gregory', numberingSystem: 'latn' }).format(d); } catch { return fallback; }
 }
 
-/** "April 15" for an MM-DD. */
+/** "15 Apr" / "Apr 15" or, with the year, "15 Apr 2027" / "Apr 15, 2027". */
+export function short(iso: string, withYear = false): string {
+  const m = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8, 10));
+  const s = `${MON[m - 1]} ${day}`;
+  return fmt(noon(iso), withYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' },
+    withYear ? `${s}, ${iso.slice(0, 4)}` : s);
+}
+
+/** "15 April" / "April 15" for an MM-DD. */
 export function longMonthDay(md: string): string {
   const { month, day } = partsOf(md);
-  return `${MONTHS[month - 1]} ${day}`;
+  return fmt(new Date(2024, month - 1, day, 12), { month: 'long', day: 'numeric' }, `${MONTHS[month - 1]} ${day}`);
 }
 
 /** The two frost dates of the season whose spring is in `season`. In the southern hemisphere the last frost is in
@@ -81,10 +90,12 @@ export function frostsOf(season: number, last: string | null, first: string | nu
  */
 export function seasonOf(todayIso: string, last: string | null, first: string | null): number {
   const y = Number(todayIso.slice(0, 4));
-  for (const s of [y - 1, y]) {
-    const f = frostsOf(s, last, first);
-    const end = f.first ?? (f.last ? addDays(f.last, 200) : `${s}-10-31`);
-    if (todayIso <= end) return s;
-  }
+  for (const s of [y - 1, y]) if (todayIso <= seasonEnd(s, last, first)) return s;
   return y + 1;
+}
+
+/** The last day of a season: its first autumn frost, or 200 days after the last frost, or 31 October. */
+export function seasonEnd(season: number, last: string | null, first: string | null): string {
+  const f = frostsOf(season, last, first);
+  return f.first ?? (f.last ? addDays(f.last, 200) : `${season}-10-31`);
 }

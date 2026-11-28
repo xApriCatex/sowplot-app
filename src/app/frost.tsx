@@ -2,11 +2,12 @@
 // from these. Rough starting points are offered for someone who doesn't know theirs; local dates are better.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { Body, Button, Chip, Chips, H2, Muted, Screen, SwitchRow } from '@/components/ui';
-import { daysIn, longMonthDay, MON, monthDay, partsOf } from '@/lib/dates';
+import { useToday } from '@/lib/clock';
+import { daysIn, frostsOf, longMonthDay, MON, monthDay, partsOf, seasonOf, short } from '@/lib/dates';
 import { PRESETS } from '@/lib/frost';
 import { setFrost, useData } from '@/lib/store';
 import { F, NUM, themed } from '@/theme';
@@ -19,7 +20,7 @@ function DatePick({ label, value, onChange }: { label: string; value: string | n
   const btn = (t: string, to: number, what: string) => {
     const off = !p || to < 1 || to > daysIn(p.month);
     return (
-      <Pressable onPress={() => !off && setDay(to)} disabled={off} accessibilityRole="button" accessibilityLabel={`${what}: ${label}`}
+      <Pressable onPress={() => { if (off || !p) return; setDay(to); AccessibilityInfo.announceForAccessibility(`${label}: ${longMonthDay(monthDay(p.month, to))}`); }} disabled={off} accessibilityRole="button" accessibilityLabel={`${what}: ${label}`}
         accessibilityState={{ disabled: off }} aria-disabled={off} style={({ pressed }) => [st.step, (pressed || off) && { opacity: off ? 0.35 : 0.7 }]}>
         <Text style={st.stepText}>{t}</Text>
       </Pressable>
@@ -45,6 +46,9 @@ export default function Frost() {
   const [last, setLast] = useState(s.lastFrost);
   const [first, setFirst] = useState(s.firstFrost);
   const [none, setNone] = useState(s.noFrost);
+  const today = useToday();
+  const season = seasonOf(today, last, first);
+  const eff = frostsOf(season, last, first);
   const save = () => { if (attempt(() => setFrost({ lastFrost: last, firstFrost: first, noFrost: none }))) router.back(); };
 
   return (
@@ -55,8 +59,15 @@ export default function Frost() {
         <>
           <DatePick label="Last spring frost" value={last} onChange={setLast} />
           <DatePick label="First autumn frost" value={first} onChange={setFirst} />
+          {eff.last || eff.first ? (
+            <Muted style={NUM}>This season: {eff.last ? `last frost ${short(eff.last, true)}` : 'last frost not set'}, {eff.first ? `first frost ${short(eff.first, true)}` : 'first frost not set'}.</Muted>
+          ) : null}
+          {last && first && first < last ? (
+            <Body>The first autumn frost is before the last spring frost, so Sowplot reads this as a southern-hemisphere season running into next year. In the northern hemisphere, swap the two dates.</Body>
+          ) : null}
+          {last === '02-29' || first === '02-29' ? <Muted>In years without a 29 February, 28 February is used.</Muted> : null}
           <H2>Don&apos;t know yours?</H2>
-          <Muted>Rough starting points. A local seed catalogue, garden centre or weather service knows your area better.</Muted>
+          <Muted>Rough examples only: real dates can be weeks different even within one zone or region, especially in hills and valleys. Check your local averages with a seed catalogue, extension service or the Met Office.</Muted>
           <Chips>{PRESETS.map(p => <Chip key={p.id} label={p.label} on={last === p.last && first === p.first} onPress={() => { setLast(p.last); setFirst(p.first); }}
             hint={`Last frost ${longMonthDay(p.last)}, first frost ${longMonthDay(p.first)}`} />)}</Chips>
         </>

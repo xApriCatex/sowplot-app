@@ -25,7 +25,8 @@ export function readBackup(text: string): Restored {
   try { raw = JSON.parse(text); } catch { throw new Error(NOT_A_BACKUP); }
   const b = raw as Partial<Backup>;
   if (!b || typeof b !== 'object' || b.kind !== BACKUP_KIND) throw new Error(NOT_A_BACKUP);
-  if (b.version !== 1) throw new Error('This backup was made by a newer Sowplot. Update Sowplot from the App Store, then restore it again.');
+  if (typeof b.version !== 'number' || !Number.isInteger(b.version) || b.version < 1) throw new Error(NOT_A_BACKUP);
+  if (b.version > 1) throw new Error('This backup was made by a newer Sowplot. Update Sowplot from the App Store, then restore it again.');
   if (!Array.isArray(b.beds) || !Array.isArray(b.plantings) || !Array.isArray(b.own) || !b.done || typeof b.done !== 'object'
     || Array.isArray(b.done) || !b.settings || typeof b.settings !== 'object' || Array.isArray(b.settings)) throw new Error(NOT_A_BACKUP);
   const { data, bad } = checkData({ beds: b.beds, plantings: b.plantings, done: b.done, own: b.own, settings: b.settings as Record<string, unknown> });

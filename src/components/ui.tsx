@@ -87,7 +87,7 @@ export function Button({ label, onPress, kind = 'primary', big, hint, disabled }
       accessibilityHint={hint}
       accessibilityState={{ disabled: !!disabled }} aria-disabled={!!disabled}
       disabled={!!disabled} // the web build ignores accessibilityState: aria-disabled is what it reads
-      style={({ pressed }) => [st.btn, big && st.btnBig, kind === 'primary' ? st.btnPrimary : st.btnQuiet, (pressed || disabled) && { opacity: disabled ? 0.45 : 0.75 }]}>
+      style={({ pressed }) => [st.btn, big && st.btnBig, kind === 'primary' ? st.btnPrimary : st.btnQuiet, disabled ? { opacity: 0.45 } : pressed && (kind === 'primary' ? { transform: [{ scale: 0.97 }] } : { opacity: 0.75 })]}>
       <Text style={[st.btnText, big && st.btnTextBig, kind !== 'primary' && { color: kind === 'danger' ? c.danger : c.text }]}>{label}</Text>
     </Pressable>
   );

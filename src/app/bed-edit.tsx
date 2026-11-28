@@ -1,7 +1,7 @@
 // A new bed, or an existing one renamed and resized. Squares outside a smaller size are cleared, after a yes.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { confirm } from '@/components/confirm';
@@ -17,7 +17,7 @@ function Stepper({ label, value, onChange, unit }: { label: string; value: numbe
   const btn = (txt: string, to: number, what: string) => {
     const off = to < MIN_SIDE || to > MAX_SIDE;
     return (
-      <Pressable onPress={() => !off && onChange(to)} disabled={off} accessibilityRole="button" accessibilityLabel={`${what} ${label.toLowerCase()}`}
+      <Pressable onPress={() => { if (off) return; onChange(to); AccessibilityInfo.announceForAccessibility(`${label}: ${to} ${unit}`); }} disabled={off} accessibilityRole="button" accessibilityLabel={`${what} ${label.toLowerCase()}`}
         accessibilityState={{ disabled: off }} aria-disabled={off} hitSlop={6} style={({ pressed }) => [st.step, (pressed || off) && { opacity: off ? 0.35 : 0.7 }]}>
         <Text style={[st.stepText, { color: c.text }]}>{txt}</Text>
       </Pressable>

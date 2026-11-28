@@ -9,10 +9,10 @@ import { Body, Button, Card, Muted, Screen, Title, useBigText } from '@/componen
 import { useToday } from '@/lib/clock';
 import { longMonthDay } from '@/lib/dates';
 import { grown } from '@/lib/garden';
-import { FREE_BEDS, sizeText } from '@/lib/model';
+import { FREE_BEDS, MAX_BEDS, sizeText } from '@/lib/model';
 import { planHtml } from '@/lib/print';
 import { isPro, NEEDS_PRO, usePro } from '@/lib/pro';
-import { canAddBed, gardenUnreadable, getData, useData } from '@/lib/store';
+import { canAddBed, gardenUnreadable, getData, READ_FAILED, retryRead, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -31,6 +31,7 @@ export default function Garden() {
     ? `Last frost ${s.lastFrost ? longMonthDay(s.lastFrost) : 'not set'} · first frost ${s.firstFrost ? longMonthDay(s.firstFrost) : 'not set'}` : null;
 
   const addBed = () => {
+    if (d.beds.length >= MAX_BEDS) { notify('Bed limit', NEEDS_PRO.full); return; }
     if (!canAddBed(d, pro)) { notify('Sowplot Pro', NEEDS_PRO.beds); router.push('/pro'); return; }
     router.push('/bed-edit');
   };
@@ -40,8 +41,13 @@ export default function Garden() {
     try {
       // Pro is checked again just before the print sheet opens: a refund meanwhile stops it.
       if (!isPro()) throw new Error(NEEDS_PRO.print);
+      if (gardenUnreadable() && !retryRead()) throw new Error(READ_FAILED);
       await Print.printAsync({ html: planHtml(getData(), today) });
-    } catch (e) { notify("Couldn't open the print sheet", (e as Error).message); }
+    } catch (e) {
+      // Closing the print sheet without printing is not an error.
+      if (/cancel/i.test(String((e as Error)?.message ?? ''))) return;
+      notify("Couldn't open the print sheet", (e as Error).message);
+    }
   };
 
   return (
@@ -80,11 +86,11 @@ export default function Garden() {
         );
       })}
 
-      <Button label={canAddBed(d, pro) ? 'Add a bed' : 'Add a bed · Pro'} onPress={addBed} kind={d.beds.length ? 'quiet' : 'primary'}
-        hint={canAddBed(d, pro) ? undefined : `Free has ${FREE_BEDS} beds. More is part of Sowplot Pro`} />
+      <Button label={canAddBed(d, pro) || d.beds.length >= MAX_BEDS ? 'Add a bed' : 'Add a bed · Pro'} onPress={addBed} kind={d.beds.length ? 'quiet' : 'primary'}
+        hint={canAddBed(d, pro) ? undefined : d.beds.length >= MAX_BEDS ? `Sowplot holds up to ${MAX_BEDS} beds` : `Free has ${FREE_BEDS} beds. More is part of Sowplot Pro`} />
       {d.beds.length ? <Button label={pro ? 'Print the plan' : 'Print the plan · Pro'} kind="quiet" onPress={() => void print()}
         hint="Every bed and this season's dates, on paper or as a PDF" /> : null}
-      {!pro && d.beds.length >= FREE_BEDS ? <Muted>Free has {plural(FREE_BEDS, 'bed', 'beds')} of any size. Sowplot Pro adds as many as you like.</Muted> : null}
+      {!pro && d.beds.length >= FREE_BEDS ? <Muted>Free has {plural(FREE_BEDS, 'bed', 'beds')} of any size. Sowplot Pro adds up to {MAX_BEDS}.</Muted> : null}
     </Screen>
   );
 }

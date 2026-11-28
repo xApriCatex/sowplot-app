@@ -2,7 +2,7 @@
 // Copied from Spokeshelf's store: a read that fails never lets an empty stand-in save over the real garden.
 import { useSyncExternalStore } from 'react';
 
-import type { Crop } from './crops';
+import { type Crop, fold } from './crops';
 import * as db from './db';
 import { cropOf, resized } from './garden';
 import {
@@ -162,6 +162,7 @@ export function saveOwnCrop(c: Omit<Crop, 'id' | 'own'> & { id?: string }): Crop
   const name = cleanName(c.name, NAME_MAX);
   const next: Crop = { ...c, id: editing?.id ?? `own-${newId()}`, name, short: cleanName(c.short, 3) || name.slice(0, 2), own: true };
   if (!isOwnCrop(next)) throw new Error('Give the crop a name, and check its numbers.');
+  if (data.own.some(x => x.id !== next.id && fold(x.name) === fold(name))) throw new Error(`You already have a crop called ${name}.`);
   store(() => db.put('own', next.id, next));
   commit({ own: editing ? data.own.map(x => (x.id === next.id ? next : x)) : [...data.own, next] });
   return next;

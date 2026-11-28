@@ -2,7 +2,7 @@
 import { readBackup, makeBackup } from '../backup';
 import { CROPS, fold, plantsIn, searchCrops, spacing } from '../crops';
 import { addDays, frostsOf, seasonOf, weekStart } from '../dates';
-import { cropDates, grown, jobKey, perSquareShort, plan, resized, seasonName, weeks, whenWeek } from '../garden';
+import { cropDates, grown, jobKey, parseCells, perSquareShort, plan, resized, seasonJobs, seasonName, weeks, whenWeek } from '../garden';
 import { blank, checkData, type Bed, type Data, isOwnCrop, type Planting } from '../model';
 import { planHtml } from '../print';
 import { PRESETS } from '../frost';
@@ -23,8 +23,8 @@ describe('the crop list', () => {
       expect(c.tint).toBeGreaterThanOrEqual(0);
       expect(c.tint).toBeLessThanOrEqual(6);
       expect(c.timings.length).toBeGreaterThan(0);
-      // Built-in crops pass the same check as a gardener's own (bar the own flag).
-      expect(isOwnCrop({ ...c, id: `own-${c.id}`, own: true })).toBe(true);
+      // Built-in crops pass the same field checks as a gardener's own (bar the own flag and the timing shape).
+      expect(isOwnCrop({ ...c, id: `own-${c.id}`, own: true, timings: [{ step: 'sow', weeks: 0, from: 'last' }] })).toBe(true);
     }
     expect(CROPS.length).toBeGreaterThanOrEqual(40);
   });
@@ -154,7 +154,7 @@ describe('the plan and the to-do list', () => {
     expect(past.length).toBeGreaterThan(1);
     const done = { [past[0].key]: '2027-03-01' };
     const w = weeks(p.jobs, done, today);
-    expect(w.doneEarlier).toBe(1);
+    expect(w.doneEarlier).toHaveLength(1);
     expect(w.late.length).toBe(past.length - 1);
     expect(w.late.some(j => j.key === past[0].key)).toBe(false);
     const starts = w.weeks.map(x => x.start);
@@ -186,6 +186,45 @@ describe('stored data is checked', () => {
   });
 });
 
+describe('own crops', () => {
+  const own = (timings: unknown) => ({ id: 'own-a', name: 'A', short: 'A', group: 'veg', tint: 0, perSquare: 4, hardiness: 'hardy', timings, harvestDays: null, note: '', own: true });
+  test('only the shapes the editor makes: planting out comes after starting indoors', () => {
+    expect(isOwnCrop(own([{ step: 'indoor', weeks: -6, from: 'last' }, { step: 'transplant', weeks: 1, from: 'last' }]))).toBe(true);
+    expect(isOwnCrop(own([{ step: 'indoor', weeks: 2, from: 'last' }, { step: 'transplant', weeks: -2, from: 'last' }]))).toBe(false);
+    expect(isOwnCrop(own([{ step: 'transplant', weeks: 0, from: 'last' }]))).toBe(false);
+    expect(isOwnCrop(own([]))).toBe(false);
+  });
+});
+
+describe('links into a bed', () => {
+  test('square numbers are all inside the bed, or none at all', () => {
+    expect(parseCells('0,5,5', bed('b', 4, 4))).toEqual([0, 5]);
+    expect(parseCells('0,16', bed('b', 4, 4))).toEqual([]);
+    expect(parseCells('', bed('b'))).toEqual([]);
+    expect(parseCells('1.5', bed('b'))).toEqual([]);
+    expect(parseCells('-1', bed('b'))).toEqual([]);
+    expect(parseCells('2', undefined)).toEqual([]);
+  });
+});
+
+describe('the season rolls over without losing jobs', () => {
+  const s = { lastFrost: '04-15', firstFrost: '10-20', noFrost: false };
+  test('garlic planted last autumn is still picked next summer, under its old key', () => {
+    const garlic = CROPS.find(c => c.id === 'garlic')!;
+    const r = seasonJobs(garlic, '2027-10-26', s); // after the 2027 first frost (20 Oct)
+    expect(r.season).toBe(2028);
+    const pick = r.jobs.find(j => j.step === 'harvest' && j.key.startsWith('2027:'));
+    expect(pick).toBeTruthy();
+    expect(pick!.date > '2028-01-01').toBe(true);
+  });
+  test('a frost-tender crop whose first picking is after the first frost is flagged', () => {
+    const late = { ...CROPS.find(c => c.hardiness === 'tender' && c.harvestDays)!, harvestDays: 300 };
+    expect(seasonJobs(late, '2027-03-01', s).jobs.some(j => j.frostLate)).toBe(true);
+    const ok = { ...late, harvestDays: 20 };
+    expect(seasonJobs(ok, '2027-03-01', s).jobs.some(j => j.frostLate)).toBe(false);
+  });
+});
+
 describe('backup', () => {
   test('a backup comes back whole, as set up', () => {
     const g = garden({ settings: { lastFrost: '04-15', firstFrost: null, noFrost: false, units: 'ft', onboarded: false }, beds: [bed('b')], plantings: [pl('b', 3, 'tomato', 'Sungold')] });
@@ -201,6 +240,11 @@ describe('backup', () => {
     const g = JSON.parse(makeBackup(garden({ beds: [bed('b')] })));
     expect(() => readBackup(JSON.stringify({ ...g, version: 2 }))).toThrow(/newer Sowplot/);
     expect(() => readBackup(JSON.stringify({ ...g, plantings: [pl('b', 99, 'kale')] }))).toThrow(/damaged/);
+    expect(() => readBackup(JSON.stringify({ ...g, version: undefined }))).toThrow(/isn't a Sowplot/);
+    expect(() => readBackup(JSON.stringify({ ...g, version: 0 }))).toThrow(/isn't a Sowplot/);
+    expect(() => readBackup(JSON.stringify({ ...g, plantings: [pl('b', 0, 'no-such-crop')] }))).toThrow(/damaged/);
+    expect(() => readBackup(JSON.stringify({ ...g, beds: [bed('b'), bed('b')] }))).toThrow(/damaged/);
+    expect(() => readBackup(JSON.stringify({ ...g, done: { '2027:kale:plant': '2027-02-31' } }))).toThrow(/damaged/);
   });
 });
 

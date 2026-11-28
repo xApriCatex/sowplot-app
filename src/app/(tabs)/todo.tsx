@@ -1,19 +1,19 @@
 // To do: this season's sowing and planting jobs for everything in the beds, week by week from the frost dates.
 // Late jobs (earlier weeks, not ticked) sit at the top. Ticking says it's done; tapping again un-ticks.
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { Body, Button, Card, H2, Muted, Screen, Title } from '@/components/ui';
-import { STEP_NAMES } from '@/lib/crops';
 import { useToday } from '@/lib/clock';
 import { short } from '@/lib/dates';
-import { type Job, plan, seasonName, weeks, whenWeek } from '@/lib/garden';
+import { type Job, plan, seasonName, stepLabel, weeks, whenWeek } from '@/lib/garden';
 import { maybeAskForRating } from '@/lib/rate';
 import { getData, tick, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
 
-const stepName = (j: Job) => (j.step === 'harvest' ? 'First picking' : STEP_NAMES[j.step]);
+const stepName = (j: Job) => stepLabel(j.crop, j.step);
 const plants = (j: Job) => (j.step === 'harvest' ? '' : ` · ${j.plants} ${j.plants === 1 ? 'plant' : 'plants'}`);
 
 function JobRow({ job, done, late }: { job: Job; done: boolean; late?: boolean }) {
@@ -24,7 +24,8 @@ function JobRow({ job, done, late }: { job: Job; done: boolean; late?: boolean }
     const before = Object.keys(getData().done).length;
     if (attempt(() => tick([job.key], !done, today)) && !done) void maybeAskForRating(before, before + 1);
   };
-  const label = `${stepName(job)}: ${job.crop.name}${plants(job)}, ${short(job.date)}`;
+  const warn = job.frostLate ? ' · after your first frost' : '';
+  const label = `${stepName(job)}: ${job.crop.name}${plants(job)}, ${short(job.date, true)}${warn}`;
   return (
     <Pressable onPress={toggle} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: done }} aria-checked={done}
       testID={`job-${job.key}`} style={({ pressed }) => [st.row, pressed && { backgroundColor: c.cardHigh }]}>
@@ -33,7 +34,8 @@ function JobRow({ job, done, late }: { job: Job; done: boolean; late?: boolean }
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[st.what, done && { color: c.muted, textDecorationLine: 'line-through' }]}>{stepName(job)}: {job.crop.name}</Text>
-        <Text style={[st.when, late && !done && { color: c.danger }]}>{short(job.date)}{plants(job)}</Text>
+        <Text style={[st.when, late && !done && { color: c.danger }]}>{short(job.date, job.date.slice(0, 4) !== today.slice(0, 4))}{plants(job)}</Text>
+        {job.frostLate ? <Text style={[st.when, { color: c.danger }]}>After your first frost: it may not ripen</Text> : null}
       </View>
     </Pressable>
   );
@@ -44,6 +46,7 @@ export default function Todo() {
   const today = useToday();
   const st = useSt();
   const p = plan(d, today);
+  const [showDone, setShowDone] = useState(false);
 
   if (p.kind === 'noFrost') {
     return (
@@ -81,7 +84,7 @@ export default function Todo() {
   }
 
   const w = weeks(p.jobs, d.done, today);
-  const allDone = !w.late.length && w.weeks.every(x => x.jobs.every(j => d.done[j.key]));
+  const allDone = p.jobs.length > 0 && !w.late.length && w.weeks.every(x => x.jobs.every(j => d.done[j.key]));
   const tickWeek = (jobs: Job[]) => {
     const before = Object.keys(getData().done).length;
     const open = jobs.filter(j => !d.done[j.key]).map(j => j.key);
@@ -125,7 +128,14 @@ export default function Todo() {
         );
       })}
 
-      {w.doneEarlier ? <Muted>{w.doneEarlier} earlier {w.doneEarlier === 1 ? 'job' : 'jobs'} done this season.</Muted> : null}
+      {w.doneEarlier.length ? (
+        <View style={st.section}>
+          <Pressable onPress={() => setShowDone(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: showDone }} aria-expanded={showDone} hitSlop={8}>
+            <Text style={st.link}>{w.doneEarlier.length} earlier {w.doneEarlier.length === 1 ? 'job' : 'jobs'} done this season {showDone ? '▴' : '▾'}</Text>
+          </Pressable>
+          {showDone ? <View style={st.group}>{w.doneEarlier.map(j => <JobRow key={j.key} job={j} done />)}</View> : null}
+        </View>
+      ) : null}
       {allDone ? <Card><Body>Everything is done for this season. Enjoy the picking.</Body></Card> : null}
     </Screen>
   );

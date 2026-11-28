@@ -36,7 +36,7 @@ export default function Welcome() {
           <Body>Draw your beds as squares, tap a square to plant it, and Sowplot works out how many plants fit and when to sow and plant each one from your frost dates.</Body>
           <Card style={{ gap: 6 }}>
             <Body>· No account and no internet needed.</Body>
-            <Body>· Kept on this phone, not on any server.</Body>
+            <Body>· Kept on this phone; Sowplot uploads nothing.</Body>
             <Body>· Two beds, every crop and the whole calendar are free.</Body>
           </Card>
           <Button label="Get started" big onPress={() => setStep(2)} />

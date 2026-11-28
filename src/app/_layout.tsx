@@ -30,7 +30,7 @@ export default function RootLayout() {
       <StatusBar style={c.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="bed/[id]" options={{ ...pushed, title: '' }} />
+        <Stack.Screen name="bed/[id]" options={{ ...pushed, title: '', fullScreenGestureEnabled: false }} />
         <Stack.Screen name="bed-edit" options={{ ...sheet, title: 'Bed' }} />
         <Stack.Screen name="pick" options={{ ...sheet, title: 'Choose a crop' }} />
         <Stack.Screen name="square" options={{ ...sheet, title: 'Square' }} />

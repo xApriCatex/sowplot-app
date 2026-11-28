@@ -14,7 +14,7 @@ const GAP = 3;
 export function squareLabel(bed: Bed, cell: number, crop: Crop | undefined, variety: string) {
   const where = `Row ${Math.floor(cell / bed.cols) + 1}, square ${(cell % bed.cols) + 1}`;
   if (!crop) return `${where}: empty`;
-  const n = crop.perSquare >= 1 ? `${Math.round(crop.perSquare)} ${crop.perSquare >= 2 ? 'plants' : 'plant'}` : `part of one plant`;
+  const n = crop.perSquare >= 1 ? `${Math.round(crop.perSquare)} ${crop.perSquare >= 2 ? 'plants' : 'plant'}` : `part of one plant, which needs ${Math.round(1 / crop.perSquare)} squares together`;
   return `${where}: ${crop.name}${variety ? `, ${variety}` : ''}, ${n}`;
 }
 

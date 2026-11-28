@@ -7,7 +7,8 @@ import { attempt } from '@/components/attempt';
 import { CropRow, useCropSt } from '@/components/crop-row';
 import { Body, Button, Field, Muted, Screen } from '@/components/ui';
 import { type Crop, plantsIn, searchCrops } from '@/lib/crops';
-import { allCrops } from '@/lib/garden';
+import { confirm } from '@/components/confirm';
+import { allCrops, cropOf, parseCells } from '@/lib/garden';
 import { plant, setFlash, useData } from '@/lib/store';
 
 export default function Pick() {
@@ -16,13 +17,19 @@ export default function Pick() {
   const st = useCropSt();
   const [q, setQ] = useState('');
   const bed = d.beds.find(b => b.id === bedId);
-  const cells = (raw ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && bed && n >= 0 && n < bed.cols * bed.rows);
+  const cells = parseCells(raw, bed);
   if (!bed || !cells.length) {
     return <Screen edges={['left', 'right', 'bottom']}><Body>This bed has changed. Go back and tap a square again.</Body><Button label="Close" onPress={() => router.back()} /></Screen>;
   }
   const n = cells.length;
   const list = searchCrops(allCrops(d.own), q);
-  const choose = (c: Crop) => {
+  const choose = async (c: Crop) => {
+    // Replacing a different crop that has a variety written on it asks first: the variety would be lost.
+    const named = d.plantings.filter(p => p.bedId === bed.id && cells.includes(p.cell) && p.crop !== c.id && p.variety);
+    if (named.length) {
+      const what = [...new Set(named.map(p => `${cropOf(p.crop, d.own)?.name ?? 'a crop'} ‘${p.variety}’`))].slice(0, 3).join(', ');
+      if (!(await confirm(`Replace ${what}?`, `${named.length === 1 ? 'That square has' : `${named.length} of these squares have`} a variety written on ${named.length === 1 ? 'it' : 'them'}, which is cleared when you plant ${c.name}.`, 'Replace'))) return;
+    }
     if (!attempt(() => plant(bed.id, cells, c.id), "Couldn't plant")) return;
     const p = plantsIn(c.perSquare, n);
     setFlash(`Planted ${c.name} in ${n} ${n === 1 ? 'square' : 'squares'}: ${p} ${p === 1 ? 'plant' : 'plants'}.`);
@@ -36,7 +43,7 @@ export default function Pick() {
         <View style={st.group}>
           {list.map(c => {
             const p = plantsIn(c.perSquare, n);
-            return <CropRow key={c.id} crop={c} onPress={() => choose(c)} right={`${p} ${p === 1 ? 'plant' : 'plants'}`} />;
+            return <CropRow key={c.id} crop={c} onPress={() => { void choose(c); }} right={`${p} ${p === 1 ? 'plant' : 'plants'}`} />;
           })}
         </View>
       ) : <Muted>No crop called “{q.trim()}”. Your own crops can be added in the Crops tab.</Muted>}

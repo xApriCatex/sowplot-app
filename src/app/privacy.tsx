@@ -17,7 +17,10 @@ export default function Privacy() {
       <Body>A garden backup holds your bed names and sizes, what is in each square with any variety names you typed, which jobs you ticked and when, your own crops and your frost dates. It is first written to a temporary file for the share sheet; Sowplot deletes it when sharing ends, or at the next start if the app was closed first.</Body>
 
       <H2>Buying Pro</H2>
-      <Body>Sowplot Pro is bought through Apple. Apple handles the payment; Sowplot only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts and when you come back to it. Nothing about your garden goes with that check.</Body>
+      <Body>Sowplot Pro is bought through Apple. Apple handles the payment; Sowplot only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in Sowplot&apos;s own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts and when you come back to it. Nothing about your garden goes with that check.</Body>
+
+      <H2>Ratings</H2>
+      <Body>Now and then, after you have ticked off some jobs, Sowplot may ask Apple to show its standard rating prompt. Apple handles any rating you give; Sowplot learns nothing about it.</Body>
 
       <H2>Permissions</H2>
       <Body>Sowplot asks for no permissions: no location, no photos, no notifications. Restoring uses the phone&apos;s own file picker, which shows Sowplot only the file you choose.</Body>

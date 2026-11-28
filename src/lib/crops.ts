@@ -37,15 +37,15 @@ export const CROPS: readonly Crop[] = [
   { id: 'bean-bush', name: 'Beans, bush', short: 'Bb', group: 'veg', tint: 2, perSquare: 9, hardiness: 'tender',
     timings: [t('sow', 1)], harvestDays: 55, note: 'Sow once the soil is warm; cold, wet soil rots the seed.' },
   { id: 'bean-pole', name: 'Beans, pole', short: 'Bp', group: 'veg', tint: 2, perSquare: 8, hardiness: 'tender',
-    timings: [t('sow', 1)], harvestDays: 65, note: 'Needs a trellis or poles. Put it on the north side so it does not shade the rest.' },
+    timings: [t('sow', 1)], harvestDays: 65, note: 'Needs a trellis or poles. Put it where its shadow falls away from the rest: the north side of the bed in the northern hemisphere, the south side in the southern.' },
   { id: 'beet', name: 'Beet', short: 'Be', group: 'veg', tint: 5, perSquare: 9, hardiness: 'hardy',
     timings: [t('sow', -3)], harvestDays: 55, note: 'Each seed is a cluster; thin to one seedling per spot.' },
   { id: 'bok-choy', name: 'Bok choy (pak choi)', short: 'Bk', group: 'veg', tint: 1, perSquare: 4, hardiness: 'hardy',
-    timings: [t('sow', -3)], harvestDays: 45, note: 'A cool-weather crop; it bolts in heat and long days.' },
+    timings: [t('sow', -3)], harvestDays: 45, note: 'A cool-weather crop; it bolts in heat and long days, and a cold snap after an early sowing can make it bolt too. Cover early sowings, or pick a bolt-resistant variety.' },
   { id: 'broccoli', name: 'Broccoli', short: 'Br', group: 'veg', tint: 1, perSquare: 1, hardiness: 'hardy',
     timings: [t('indoor', -7), t('transplant', -2)], harvestDays: 60, note: 'After the main head, side shoots keep coming for weeks.' },
   { id: 'brussels', name: 'Brussels sprouts', short: 'Bs', group: 'veg', tint: 1, perSquare: 1, hardiness: 'hardy',
-    timings: [t('indoor', -6), t('transplant', -2)], harvestDays: 100, note: 'A long crop; sprouts taste sweeter after a light frost.' },
+    timings: [t('indoor', -20, 'first'), t('transplant', -16, 'first')], harvestDays: 100, note: 'Best as an autumn crop: sprouts form in cool weather and taste sweeter after a light frost, so the dates count back from your first autumn frost.' },
   { id: 'cabbage', name: 'Cabbage', short: 'Cb', group: 'veg', tint: 1, perSquare: 1, hardiness: 'hardy',
     timings: [t('indoor', -7), t('transplant', -3)], harvestDays: 70, note: 'Harvest when the head is firm.' },
   { id: 'carrot', name: 'Carrot', short: 'Ca', group: 'veg', tint: 3, perSquare: 16, hardiness: 'hardy',
@@ -53,7 +53,7 @@ export const CROPS: readonly Crop[] = [
   { id: 'cauliflower', name: 'Cauliflower', short: 'Cf', group: 'veg', tint: 1, perSquare: 1, hardiness: 'half',
     timings: [t('indoor', -6), t('transplant', -2)], harvestDays: 60, note: 'Fussier than broccoli: steady water, and no check in growth.' },
   { id: 'celery', name: 'Celery', short: 'Ce', group: 'veg', tint: 1, perSquare: 4, hardiness: 'half',
-    timings: [t('indoor', -10), t('transplant', 1)], harvestDays: 100, note: 'Thirsty and slow. Cold nights after planting out can make it bolt.' },
+    timings: [t('indoor', -10), t('transplant', 1)], harvestDays: 100, note: 'Thirsty and slow. Young plants need warm nights: cold below about 10 °C (50 °F) after planting out can make it bolt. Grown plants take a light frost.' },
   { id: 'chard', name: 'Swiss chard', short: 'Sc', group: 'veg', tint: 5, perSquare: 4, hardiness: 'hardy',
     timings: [t('sow', -2)], harvestDays: 55, note: 'Pick outer leaves and it keeps going all season.' },
   { id: 'corn', name: 'Sweet corn', short: 'Co', group: 'veg', tint: 4, perSquare: 4, hardiness: 'tender',
@@ -107,7 +107,7 @@ export const CROPS: readonly Crop[] = [
   { id: 'basil', name: 'Basil', short: 'Ba', group: 'herb', tint: 0, perSquare: 4, hardiness: 'tender',
     timings: [t('indoor', -6), t('transplant', 2)], harvestDays: 30, note: 'Cold hurts it. Pinch the tips to keep it bushy.' },
   { id: 'chives', name: 'Chives', short: 'Cv', group: 'herb', tint: 0, perSquare: 16, hardiness: 'hardy',
-    timings: [t('indoor', -8), t('transplant', -2)], harvestDays: 60, note: 'Comes back every year.' },
+    timings: [t('indoor', -8), t('transplant', -2)], harvestDays: 30, note: 'Comes back every year. Sixteen seedlings fill a square; a bought clump takes a square to itself.' },
   { id: 'cilantro', name: 'Cilantro (coriander)', short: 'Ci', group: 'herb', tint: 0, perSquare: 9, hardiness: 'half',
     timings: [t('sow', -1)], harvestDays: 45, note: 'Goes to seed fast in heat; sow a little every few weeks.' },
   { id: 'dill', name: 'Dill', short: 'Di', group: 'herb', tint: 0, perSquare: 4, hardiness: 'half',
@@ -129,7 +129,7 @@ export const CROPS: readonly Crop[] = [
 
   // ---- flowers ----
   { id: 'marigold', name: 'Marigold', short: 'Mg', group: 'flower', tint: 4, perSquare: 4, hardiness: 'tender',
-    timings: [t('indoor', -6), t('transplant', 1)], harvestDays: 50, note: 'Bright edging that brings pollinators. Days are to the first flowers.' },
+    timings: [t('indoor', -6), t('transplant', 1)], harvestDays: 10, note: 'Bright edging that brings pollinators. Most start to flower about seven to eight weeks from sowing.' },
   { id: 'nasturtium', name: 'Nasturtium', short: 'Na', group: 'flower', tint: 4, perSquare: 1, hardiness: 'tender',
     timings: [t('sow', 1)], harvestDays: 55, note: 'Edible leaves and flowers. Poor soil gives more flowers.' },
 ] as const;
@@ -155,12 +155,13 @@ export function plantsIn(perSquare: number, squares: number): number {
 }
 
 /** Letters, numbers and spaces only, in lower case, for search. */
-export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Crops whose name has every word of the search at the start of one of its words. */
 export function searchCrops(list: readonly Crop[], q: string): Crop[] {
   const words = fold(q).split(' ').filter(Boolean);
-  if (!words.length) return [...list];
+  // Only a blank search shows everything; one made only of symbols matches nothing.
+  if (!words.length) return q.trim() ? [] : [...list];
   return list.filter(c => {
     const name = fold(c.name).split(' ');
     return words.every(w => name.some(n => n.startsWith(w)));

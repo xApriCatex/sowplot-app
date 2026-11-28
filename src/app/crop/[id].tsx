@@ -7,8 +7,8 @@ import { confirm } from '@/components/confirm';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { HARDINESS, STEP_NAMES, spacing } from '@/lib/crops';
 import { useToday } from '@/lib/clock';
-import { seasonOf, short } from '@/lib/dates';
-import { cropDates, cropOf } from '@/lib/garden';
+import { short } from '@/lib/dates';
+import { cropOf, seasonJobs, stepLabel } from '@/lib/garden';
 import { deleteOwnCrop, useData } from '@/lib/store';
 import { NUM } from '@/theme';
 
@@ -29,8 +29,7 @@ export default function CropScreen() {
       <Button label="Close" onPress={() => router.back()} /></Screen>;
   }
   const s = d.settings;
-  const season = seasonOf(today, s.lastFrost, s.firstFrost);
-  const dates = cropDates(crop, season, s);
+  const r = seasonJobs(crop, today, s);
   const used = d.plantings.filter(p => p.crop === crop.id).length;
 
   const remove = async () => {
@@ -48,12 +47,14 @@ export default function CropScreen() {
 
       <H2>When</H2>
       {crop.timings.map((t, i) => <Body key={i}>{STEP_NAMES[t.step]}: {weeksText(t.weeks, t.from)}.</Body>)}
-      {crop.harvestDays !== null ? <Body>First picking: about {crop.harvestDays} days after that.</Body> : null}
+      {crop.harvestDays !== null ? <Body>{stepLabel(crop, 'harvest')}: about {crop.harvestDays} days after that.</Body> : null}
       {s.noFrost ? <Muted>You set no frost here, so there are no dates to count from.</Muted>
-        : dates.length ? (
+        : r.jobs.length || r.undated ? (
           <Card>
             <H2>This season</H2>
-            {dates.map(x => <Body key={x.step} style={NUM}>{x.step === 'harvest' ? 'First picking' : STEP_NAMES[x.step]}: {x.date ? short(x.date, true) : 'set your frost dates'}</Body>)}
+            {r.jobs.map(x => <Body key={x.key} style={NUM}>{stepLabel(crop, x.step)}: {short(x.date, true)}</Body>)}
+            {r.jobs.some(x => x.frostLate) ? <Body>That is after your first autumn frost, which kills this crop: start it earlier, under cover, or pick a quicker variety.</Body> : null}
+            {r.undated ? <Muted>Some dates count from the first autumn frost, which isn&apos;t set.</Muted> : null}
           </Card>
         ) : null}
       {!s.noFrost && !s.lastFrost && !s.firstFrost ? <Button label="Set frost dates" kind="quiet" onPress={() => router.push('/frost')} /> : null}

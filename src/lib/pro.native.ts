@@ -472,7 +472,3 @@ async function doRestore(dropped: () => boolean, wasPro: boolean): Promise<Resto
     if (!dropped()) set({ busy: false });
   }
 }
-
-export function clearError() {
-  set({ error: null });
-}

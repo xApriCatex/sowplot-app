@@ -44,7 +44,7 @@ frost date. Works offline, no account, one payment instead of a subscription.
   harvest. Overdue ones on top. Tick one, or tick all in a week. Without a frost date it says how to set one.
 - **Crops** (tab): the crop list with search; each crop's page has spacing, frost hardiness, timing and, with a
   frost date, your own dates.
-- **Settings**: frost dates (or no frost), feet/cm, Pro, backup, restore, delete everything, privacy.
+- **Settings**: frost dates (or no frost), feet/cm, Pro, backup, restore, privacy. (No "delete everything" button: deleting the app does that, and each bed can be deleted on its own.)
 - **Welcome**: the promise, then the frost date (with where to find it), then the garden.
 
 ## Rules for the numbers

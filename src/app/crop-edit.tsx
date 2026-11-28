@@ -1,7 +1,7 @@
 // Your own crop (adding one is Pro; editing one stays free): name, letters, spacing, colour and timing.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { Body, Button, Chip, Chips, Field, H2, Muted, Screen, Segmented } from '@/components/ui';
@@ -25,11 +25,12 @@ const fromTimings = (t: Timing[]): { start: Start; a: number; b: number } => {
 
 function Weeks({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   const st = useSt();
-  const words = value === 0 ? 'at the last frost' : `${Math.abs(value)} ${Math.abs(value) === 1 ? 'week' : 'weeks'} ${value < 0 ? 'before' : 'after'}`;
+  const wordsOf = (v: number) => (v === 0 ? 'at the last frost' : `${Math.abs(v)} ${Math.abs(v) === 1 ? 'week' : 'weeks'} ${v < 0 ? 'before' : 'after'}`);
+  const words = wordsOf(value);
   const b = (t: string, to: number, what: string) => {
     const off = to < -26 || to > 26;
     return (
-      <Pressable onPress={() => !off && onChange(to)} disabled={off} accessibilityRole="button" accessibilityLabel={`${what}: ${label}`}
+      <Pressable onPress={() => { if (off) return; onChange(to); AccessibilityInfo.announceForAccessibility(`${label}: ${wordsOf(to)}`); }} disabled={off} accessibilityRole="button" accessibilityLabel={`${what}: ${label}`}
         accessibilityState={{ disabled: off }} aria-disabled={off} style={({ pressed }) => [st.step, (pressed || off) && { opacity: off ? 0.35 : 0.7 }]}>
         <Text style={st.stepText}>{t}</Text>
       </Pressable>
@@ -69,10 +70,13 @@ export default function CropEdit() {
   if (id && !old) return <Screen edges={['left', 'right', 'bottom']}><Body>This crop has been deleted.</Body><Button label="Close" onPress={() => router.back()} /></Screen>;
   if (!id && !isPro()) return <Screen edges={['left', 'right', 'bottom']}><Body>Adding your own crops is part of Sowplot Pro.</Body><Button label="See Sowplot Pro" onPress={() => router.replace('/pro')} /></Screen>;
 
-  const daysN = days.trim() === '' ? null : Number(days);
+  const daysT = days.trim();
+  const daysN = daysT === '' ? null : /^\d{1,3}$/.test(daysT) ? Number(daysT) : NaN;
   const daysOk = daysN === null || (Number.isInteger(daysN) && daysN >= 1 && daysN <= 400);
+  // Starting indoors has to come before planting out.
+  const orderOk = start !== 'indoor' || a < b;
   const save = () => {
-    if (!name.trim()) return;
+    if (!name.trim() || !daysOk || !orderOk) return;
     const step: Step = start;
     const timings: Timing[] = start === 'indoor' ? [{ step: 'indoor', weeks: a, from: 'last' }, { step: 'transplant', weeks: b, from: 'last' }] : [{ step, weeks: a, from: 'last' }];
     if (attempt(() => saveOwnCrop({ id: old?.id, name, short: shortName, group, tint, perSquare: per, hardiness: hardy, timings, harvestDays: daysN, note: note.trim().slice(0, 400) })))
@@ -108,15 +112,16 @@ export default function CropEdit() {
       <Segmented<Start> options={START} value={start} onChange={setStart} />
       <Weeks label={start === 'indoor' ? 'Start indoors' : start === 'sow' ? 'Sow outside' : 'Plant out'} value={a} onChange={setA} />
       {start === 'indoor' ? <Weeks label="Plant out" value={b} onChange={setB} /> : null}
+      {!orderOk ? <Muted style={{ color: c.danger }}>Planting out has to come at least a week after starting indoors.</Muted> : null}
       <Muted>Weeks are counted from your last spring frost.</Muted>
-      <Field value={days} onChangeText={t => setDays(t.replace(/[^0-9]/g, '').slice(0, 3))} placeholder="Days to first picking (optional)" keyboardType="number-pad"
+      <Field value={days} onChangeText={t => setDays(t.slice(0, 6))} placeholder="Days to first picking (optional)" keyboardType="number-pad"
         accessibilityLabel="Days from planting to first picking" />
-      {!daysOk ? <Muted style={{ color: c.danger }}>Days to first picking is 1 to 400, or empty.</Muted> : null}
+      {!daysOk ? <Muted style={{ color: c.danger }}>Days to first picking is a whole number from 1 to 400, or empty.</Muted> : null}
 
       <H2>Notes</H2>
       <Field value={note} onChangeText={setNote} placeholder="Anything to remember (optional)" multiline maxLength={400} accessibilityLabel="Notes" />
 
-      <Button label={name.trim() ? 'Save' : 'Type a name to save'} big disabled={!name.trim() || !daysOk} onPress={save} />
+      <Button label={name.trim() ? 'Save' : 'Type a name to save'} big disabled={!name.trim() || !daysOk || !orderOk} onPress={save} />
     </Screen>
   );
 }
