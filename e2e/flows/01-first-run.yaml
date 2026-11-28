@@ -18,15 +18,18 @@ name: First run makes a bed and sets frost dates
 - extendedWaitUntil:
     visible: "Last spring frost"
     timeout: 15000
-- scrollUntilVisible:
-    element: "UK, south"
-    direction: DOWN
-    timeout: 15000
-- tapOn: "UK, south"
+# Scroll all the way down first and let the page stop moving: a tap made while the scroll still glides misses
+# (run 46147480906 tapped "UK, south" mid-glide and nothing was chosen).
 - scrollUntilVisible:
     element: "Save"
     direction: DOWN
     timeout: 15000
+- scroll
+- waitForAnimationToEnd
+- tapOn: "UK, south"
+- extendedWaitUntil:
+    visible: "This season: last frost.*"
+    timeout: 10000
 - takeScreenshot: 02-frost
 - tapOn: "Save"
 - extendedWaitUntil:

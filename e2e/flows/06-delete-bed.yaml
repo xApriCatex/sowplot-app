@@ -12,6 +12,7 @@ name: Delete the bed
     element: "Delete this bed"
     direction: DOWN
     timeout: 15000
+- waitForAnimationToEnd
 - tapOn: "Delete this bed"
 - extendedWaitUntil:
     visible: "Delete Bed 1?"

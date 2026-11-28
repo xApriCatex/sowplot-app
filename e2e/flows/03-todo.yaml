@@ -13,6 +13,7 @@ name: To do shows the planted crops' jobs and ticks one
       id: "job-.*:tomato:indoor"
     direction: DOWN
     timeout: 15000
+- waitForAnimationToEnd
 - takeScreenshot: 05-todo
 - tapOn:
     id: "job-.*:tomato:indoor"
