@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
+import { CropChip, Seedling } from '@/components/crop-mark';
 import { Body, Button, Card, H2, Muted, Screen, Title } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { short } from '@/lib/dates';
@@ -37,6 +38,7 @@ function JobRow({ job, done, late }: { job: Job; done: boolean; late?: boolean }
         <Text style={[st.when, late && !done && { color: c.danger }]}>{short(job.date, job.date.slice(0, 4) !== today.slice(0, 4))}{plants(job)}</Text>
         {job.frostLate ? <Text style={[st.when, { color: c.danger }]}>After your first frost: it may not ripen</Text> : null}
       </View>
+      <View style={done && { opacity: 0.5 }}><CropChip crop={job.crop} size={40} /></View>
     </Pressable>
   );
 }
@@ -76,6 +78,7 @@ export default function Todo() {
         <Title>To do</Title>
         <Muted>Season {seasonName(p.season, d.settings)}</Muted>
         <Card>
+          <Seedling />
           <Body>Nothing planted yet. Plant some squares in a bed and their sowing and planting dates appear here, week by week.</Body>
           <Button label="Go to my beds" kind="quiet" onPress={() => router.navigate('/')} />
         </Card>

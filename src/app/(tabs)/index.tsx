@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BedPreview } from '@/components/bed-grid';
 import { notify } from '@/components/confirm';
+import { Seedling } from '@/components/crop-mark';
 import { Body, Button, Card, Muted, Screen, Title, useBigText } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { longMonthDay } from '@/lib/dates';
@@ -66,6 +67,7 @@ export default function Garden() {
 
       {d.beds.length === 0 ? (
         <Card>
+          <Seedling />
           <Body>No beds yet. Add your first raised bed: give its size in feet (or 30 cm squares) and plant it square by square.</Body>
         </Card>
       ) : d.beds.map(b => {

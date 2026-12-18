@@ -1,5 +1,8 @@
 // The planner's own sums: crop data, spacing, resizing, the season's dates and the week-by-week to-do list.
 import { readBackup, makeBackup } from '../backup';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { CROPS, fold, plantsIn, searchCrops, spacing } from '../crops';
 import { addDays, frostsOf, seasonOf, weekStart } from '../dates';
 import { cropDates, grown, jobKey, parseCells, perSquareShort, plan, resized, seasonJobs, seasonName, weeks, whenWeek } from '../garden';
@@ -27,6 +30,15 @@ describe('the crop list', () => {
       expect(isOwnCrop({ ...c, id: `own-${c.id}`, own: true, timings: [{ step: 'sow', weeks: 0, from: 'last' }] })).toBe(true);
     }
     expect(CROPS.length).toBeGreaterThanOrEqual(40);
+  });
+  test('every built-in crop has its picture file, and nothing else is listed', () => {
+    const src = readFileSync(join(__dirname, '..', 'crop-art.ts'), 'utf8');
+    const art = [...src.matchAll(/^  '?([a-z0-9-]+)'?: require\('(.+)'\)/gm)];
+    expect(art.map(m => m[1]).sort()).toEqual(CROPS.map(c => c.id).sort());
+    for (const [, id, file] of art) {
+      expect(file).toBe(`../../assets/crops/${id}.png`);
+      expect(readFileSync(join(__dirname, '..', file)).length).toBeGreaterThan(1000);
+    }
   });
   test('two crops never share the letters on a square, so a printed plan reads unambiguously', () => {
     const seen = new Map<string, string>();

@@ -1,8 +1,9 @@
-// A bed drawn as its squares: bare soil, or the crop's two letters and how many plants go in, on its family colour.
+// A bed drawn as its squares: bare soil, or the crop's picture and how many plants go in, on its family colour.
 // The full grid is tappable (each square at least 44 points, scrolling sideways on a wide bed); the preview is a
 // small picture for the Garden list.
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { CropMark } from '@/components/crop-mark';
 import { useBigText } from '@/components/ui';
 import type { Crop } from '@/lib/crops';
 import { cropOf, perSquareShort, squaresOf } from '@/lib/garden';
@@ -51,8 +52,8 @@ export function BedGrid({ bed, plantings, own, selected, onPress, onLongPress }:
                   on && { borderColor: c.text, borderWidth: 3 }, pressed && { opacity: 0.7 }]}>
                 {crop ? (
                   <>
-                    <Text style={[st.short, { color: ink, fontSize: size >= 52 ? 17 : 15 }]} maxFontSizeMultiplier={1} numberOfLines={1}>{crop.short}</Text>
-                    <Text style={[st.count, { color: ink }]} maxFontSizeMultiplier={1}>{perSquareShort(crop.perSquare)}</Text>
+                    <CropMark crop={crop} size={Math.min(104, size - 20)} />
+                    <Text style={[st.count, { color: ink }, size >= 72 && { fontSize: 14 }]} maxFontSizeMultiplier={1}>{perSquareShort(crop.perSquare)}</Text>
                   </>
                 ) : on ? <Text style={[st.short, { color: c.text }]} maxFontSizeMultiplier={1}>✓</Text> : null}
               </Pressable>
@@ -66,10 +67,10 @@ export function BedGrid({ bed, plantings, own, selected, onPress, onLongPress }:
   return wide ? <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ paddingBottom: 6 }}>{grid}</ScrollView> : grid;
 }
 
-/** A small picture of a bed for the Garden list. Not tappable by itself; the card around it is. */
-export function BedPreview({ bed, plantings, own }: { bed: Bed; plantings: readonly Planting[]; own: readonly Crop[] }) {
+/** A small picture of a bed for the Garden list. Not tappable by itself; the card around it is. `width` is the most it may take. */
+export function BedPreview({ bed, plantings, own, width = 132 }: { bed: Bed; plantings: readonly Planting[]; own: readonly Crop[]; width?: number }) {
   const c = useC();
-  const size = Math.max(6, Math.min(16, Math.floor(132 / Math.max(bed.cols, bed.rows))));
+  const size = Math.max(6, Math.min(width > 132 ? 72 : 32, Math.floor((width + 2) / Math.max(bed.cols, bed.rows)) - 2));
   const sq = squaresOf(bed.id, plantings);
   return (
     <View style={{ gap: 2 }} accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden>
@@ -78,7 +79,12 @@ export function BedPreview({ bed, plantings, own }: { bed: Bed; plantings: reado
           {Array.from({ length: bed.cols }, (_, k) => {
             const p = sq.get(r * bed.cols + k);
             const crop = p ? cropOf(p.crop, own) : undefined;
-            return <View key={k} style={{ width: size, height: size, borderRadius: 2, backgroundColor: crop ? tintOf(c, crop.tint)[0] : c.soil }} />;
+            return (
+              <View key={k} style={{ width: size, height: size, borderRadius: size < 18 ? 2 : Math.round(size / 7), alignItems: 'center', justifyContent: 'center', backgroundColor: crop ? tintOf(c, crop.tint)[0] : c.soil }}>
+                {/* Below 18 points a picture is a smudge; the colour alone says more. */}
+                {crop && size >= 18 ? <CropMark crop={crop} size={Math.round(size * 0.84)} /> : null}
+              </View>
+            );
           })}
         </View>
       ))}

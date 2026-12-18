@@ -7,12 +7,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { attempt } from '@/components/attempt';
 import { BedGrid } from '@/components/bed-grid';
 import { confirm } from '@/components/confirm';
+import { CropChip } from '@/components/crop-mark';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { spacing } from '@/lib/crops';
 import { grown, squaresOf } from '@/lib/garden';
 import { sizeText } from '@/lib/model';
 import { clearSquares, deleteBed, useData } from '@/lib/store';
-import { F, NUM, themed, tintOf, useC } from '@/theme';
+import { F, NUM, themed } from '@/theme';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -20,7 +21,6 @@ export default function BedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const d = useData();
   const st = useSt();
-  const c = useC();
   const [picking, setPicking] = useState(false);
   const [sel, setSel] = useState<ReadonlySet<number>>(new Set());
   const bed = d.beds.find(b => b.id === id);
@@ -92,18 +92,15 @@ export default function BedScreen() {
       <H2>In this bed</H2>
       {g.length ? (
         <View style={st.group}>
-          {g.map(x => {
-            const [fill, ink] = tintOf(c, x.crop.tint);
-            return (
-              <View key={x.crop.id} style={st.row} accessible accessibilityLabel={`${x.crop.name}: ${plural(x.squares, 'square', 'squares')}, ${plural(x.plants, 'plant', 'plants')}`}>
-                <View style={[st.chip, { backgroundColor: fill }]}><Text style={[st.short, { color: ink }]} maxFontSizeMultiplier={1.2}>{x.crop.short}</Text></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={st.name}>{x.crop.name}</Text>
-                  <Text style={st.sub}>{plural(x.squares, 'square', 'squares')} · {plural(x.plants, 'plant', 'plants')} · {spacing(x.crop.perSquare)}</Text>
-                </View>
+          {g.map(x => (
+            <View key={x.crop.id} style={st.row} accessible accessibilityLabel={`${x.crop.name}: ${plural(x.squares, 'square', 'squares')}, ${plural(x.plants, 'plant', 'plants')}`}>
+              <CropChip crop={x.crop} />
+              <View style={{ flex: 1 }}>
+                <Text style={st.name}>{x.crop.name}</Text>
+                <Text style={st.sub}>{plural(x.squares, 'square', 'squares')} · {plural(x.plants, 'plant', 'plants')} · {spacing(x.crop.perSquare)}</Text>
               </View>
-            );
-          })}
+            </View>
+          ))}
         </View>
       ) : <Card><Body>Nothing planted yet.</Body></Card>}
 
@@ -120,8 +117,6 @@ const useSt = themed(c => StyleSheet.create({
   group: { backgroundColor: c.card, borderRadius: 16, borderWidth: 1, borderColor: c.line, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 56,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
-  chip: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  short: { fontFamily: F.sans, fontSize: 16, fontWeight: '700' },
   name: { fontFamily: F.sans, fontSize: 17, lineHeight: 23, color: c.text },
   sub: { fontFamily: F.sans, fontSize: 15, lineHeight: 20, color: c.muted, ...NUM },
 }));

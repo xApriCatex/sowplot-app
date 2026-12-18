@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 
 import { attempt } from '@/components/attempt';
 import { confirm } from '@/components/confirm';
+import { CropHead } from '@/components/crop-mark';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { HARDINESS, STEP_NAMES, spacing } from '@/lib/crops';
 import { useToday } from '@/lib/clock';
@@ -41,8 +42,10 @@ export default function CropScreen() {
     <Screen edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: crop.name }} />
       <Card>
-        <Body>{spacing(crop.perSquare)}</Body>
-        <Muted>{HARDINESS[crop.hardiness]}</Muted>
+        <CropHead crop={crop}>
+          <Body>{spacing(crop.perSquare)}</Body>
+          <Muted>{HARDINESS[crop.hardiness]}</Muted>
+        </CropHead>
       </Card>
 
       <H2>When</H2>

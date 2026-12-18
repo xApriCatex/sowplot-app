@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { attempt } from '@/components/attempt';
 import { confirm } from '@/components/confirm';
+import { CropHead } from '@/components/crop-mark';
 import { Body, Button, Card, Field, H2, Muted, Screen } from '@/components/ui';
 import { spacing } from '@/lib/crops';
 import { cropOf } from '@/lib/garden';
@@ -35,8 +36,10 @@ export default function Square() {
     <Screen edges={['left', 'right', 'bottom']}>
       <Muted>{where}</Muted>
       <Card>
-        <H2>{crop.name}</H2>
-        <Body>{spacing(crop.perSquare)}</Body>
+        <CropHead crop={crop}>
+          <H2>{crop.name}</H2>
+          <Body>{spacing(crop.perSquare)}</Body>
+        </CropHead>
       </Card>
       <H2>Variety</H2>
       <Field value={variety} onChangeText={setV} onEndEditing={saveVariety} onSubmitEditing={done} placeholder="e.g. Sungold (optional)" maxLength={VARIETY_MAX}
