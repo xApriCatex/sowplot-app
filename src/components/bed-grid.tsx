@@ -52,7 +52,7 @@ export function BedGrid({ bed, plantings, own, selected, onPress, onLongPress }:
                   on && { borderColor: c.text, borderWidth: 3 }, pressed && { opacity: 0.7 }]}>
                 {crop ? (
                   <>
-                    <CropMark crop={crop} size={Math.min(104, size - 20)} />
+                    <CropMark crop={crop} size={size >= 72 ? Math.min(104, Math.round(size * 0.7)) : size - 20} />
                     <Text style={[st.count, { color: ink }, size >= 72 && { fontSize: 14 }]} maxFontSizeMultiplier={1}>{perSquareShort(crop.perSquare)}</Text>
                   </>
                 ) : on ? <Text style={[st.short, { color: c.text }]} maxFontSizeMultiplier={1}>✓</Text> : null}
