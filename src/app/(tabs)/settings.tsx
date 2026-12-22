@@ -12,6 +12,7 @@ import type { Units } from '@/lib/model';
 import { usePro } from '@/lib/pro';
 import { pickText, shareText } from '@/lib/share';
 import { gardenUnreadable, getData, READ_FAILED, replaceGarden, retryRead, setFlash, setSetting, useData } from '@/lib/store';
+import { errorWords } from '@/lib/error-words';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -26,7 +27,7 @@ export default function Settings() {
     // A garden that couldn't be read is never saved as a backup: it would be an empty file that later restores over the real one.
     if (gardenUnreadable() && !retryRead()) { notify("Couldn't save the backup", READ_FAILED); return; }
     try { await shareText(makeBackup(getData()), backupName(), 'application/json'); }
-    catch (e) { notify("Couldn't save the backup", (e as Error).message); }
+    catch (e) { notify("Couldn't save the backup", errorWords(e)); }
   };
 
   const restore = async () => {
@@ -40,7 +41,7 @@ export default function Settings() {
         'Restore');
       if (!ok) return;
       if (attempt(() => replaceGarden(r.next), "Couldn't restore")) setFlash(`Restored ${plural(r.beds, 'bed', 'beds')}.`);
-    } catch (e) { notify("Couldn't restore", (e as Error).message); }
+    } catch (e) { notify("Couldn't restore", errorWords(e)); }
   };
 
   return (

@@ -15,6 +15,7 @@ import { planHtml } from '@/lib/print';
 import { isPro, NEEDS_PRO, usePro } from '@/lib/pro';
 import { canAddBed, gardenUnreadable, getData, READ_FAILED, retryRead, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
+import { errorWords } from '@/lib/error-words';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -46,8 +47,8 @@ export default function Garden() {
       await Print.printAsync({ html: planHtml(getData(), today) });
     } catch (e) {
       // Closing the print sheet without printing is not an error.
-      if (/cancel/i.test(String((e as Error)?.message ?? ''))) return;
-      notify("Couldn't open the print sheet", (e as Error).message);
+      if (/cancel/i.test(String((e as Error)?.message ?? ''))) return; // raw-ok: read, not shown
+      notify("Couldn't open the print sheet", errorWords(e));
     }
   };
 
