@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 env:
-  OLD_COMMIT: 03fbf57eacde5a30697db90ffb06782bebe7bf50  # 1.0.1 build 2, as live on the App Store
+  OLD_COMMIT: 7aa74117c45f17c9c4d02c642a199f01081192d5  # 1.1.0 build 3, as live on the App Store
 
 jobs:
   old-app:
