@@ -15,7 +15,7 @@ import { planHtml } from '@/lib/print';
 import { isPro, NEEDS_PRO, usePro } from '@/lib/pro';
 import { canAddBed, gardenUnreadable, getData, READ_FAILED, retryRead, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
-import { errorWords } from '@/lib/error-words';
+import { AppError, errorWords } from '@/lib/error-words';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -42,8 +42,8 @@ export default function Garden() {
     if (!pro) { notify('Sowplot Pro', NEEDS_PRO.print); router.push('/pro'); return; }
     try {
       // Pro is checked again just before the print sheet opens: a refund meanwhile stops it.
-      if (!isPro()) throw new Error(NEEDS_PRO.print);
-      if (gardenUnreadable() && !retryRead()) throw new Error(READ_FAILED);
+      if (!isPro()) throw new AppError(NEEDS_PRO.print);
+      if (gardenUnreadable() && !retryRead()) throw new AppError(READ_FAILED);
       await Print.printAsync({ html: planHtml(getData(), today) });
     } catch (e) {
       // Closing the print sheet without printing is not an error.

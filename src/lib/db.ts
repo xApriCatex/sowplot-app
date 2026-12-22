@@ -1,5 +1,6 @@
 // Browser preview storage (design review on the PC). The phone uses db.native.ts (SQLite) instead.
 import { blank, checkData, type Data } from './model';
+import { AppError } from './error-words';
 
 export type Kind = 'bed' | 'planting' | 'done' | 'own' | 'setting';
 
@@ -30,7 +31,7 @@ function read(): Data {
 function write(d: Data) {
   const s = storage();
   if (!s) return; // private window: the preview forgets on reload
-  try { s.setItem(KEY, JSON.stringify(d)); } catch { throw new Error(SAVE_FAILED); }
+  try { s.setItem(KEY, JSON.stringify(d)); } catch { throw new AppError(SAVE_FAILED); }
 }
 
 // A batch reads once and writes once, so a failure halfway leaves the saved copy as it was.

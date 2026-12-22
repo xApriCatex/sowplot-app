@@ -9,6 +9,7 @@ import {
   type Bed, blank, type Data, FREE_BEDS, isOwnCrop, MAX_BEDS, NAME_MAX, newId, okSide, OWN_MAX, type Planting, type Settings, VARIETY_MAX,
 } from './model';
 import { isPro, NEEDS_PRO } from './pro';
+import { AppError } from './error-words';
 
 export const SAVE_FAILED = "Couldn't save: there may be no room left on this phone. Nothing was changed. Free up some space and try again.";
 export const READ_FAILED = "Sowplot couldn't open your garden, so it isn't saving anything in case that overwrites it. Close Sowplot fully and open it again.";
@@ -18,9 +19,9 @@ let readFailed = false;
 let justRecovered = false;
 
 function store<T>(step: () => T): T {
-  if (readFailed && !retryRead()) throw new Error(READ_FAILED);
-  if (justRecovered) { justRecovered = false; throw new Error(READ_BACK); }
-  try { return step(); } catch (e) { console.warn('storage', e); throw new Error(SAVE_FAILED); }
+  if (readFailed && !retryRead()) throw new AppError(READ_FAILED);
+  if (justRecovered) { justRecovered = false; throw new AppError(READ_BACK); }
+  try { return step(); } catch (e) { console.warn('storage', e); throw new AppError(SAVE_FAILED); }
 }
 
 function firstRead(): Data {
@@ -69,9 +70,9 @@ export const canAddBed = (d: Data = data, pro = isPro()) => d.beds.length < (pro
 
 /** A new bed, empty. Its name defaults to "Bed 1", "Bed 2"... */
 export function addBed(cols: number, rows: number, name = ''): Bed {
-  if (!okSide(cols) || !okSide(rows)) throw new Error('A bed is 1 to 12 squares each way.');
-  if (data.beds.length >= MAX_BEDS) throw new Error(`Sowplot holds up to ${MAX_BEDS} beds.`);
-  if (!canAddBed()) throw new Error(NEEDS_PRO.beds);
+  if (!okSide(cols) || !okSide(rows)) throw new AppError('A bed is 1 to 12 squares each way.');
+  if (data.beds.length >= MAX_BEDS) throw new AppError(`Sowplot holds up to ${MAX_BEDS} beds.`);
+  if (!canAddBed()) throw new AppError(NEEDS_PRO.beds);
   let n = data.beds.length + 1;
   while (data.beds.some(b => b.name === `Bed ${n}`)) n++;
   const now = Date.now();
@@ -84,8 +85,8 @@ export function addBed(cols: number, rows: number, name = ''): Bed {
 /** Renames and resizes a bed. Squares keep their row and column; squares that no longer fit are cleared. */
 export function updateBed(id: string, next: { name: string; cols: number; rows: number }) {
   const b = data.beds.find(x => x.id === id);
-  if (!b) throw new Error('That bed has been deleted.');
-  if (!okSide(next.cols) || !okSide(next.rows)) throw new Error('A bed is 1 to 12 squares each way.');
+  if (!b) throw new AppError('That bed has been deleted.');
+  if (!okSide(next.cols) || !okSide(next.rows)) throw new AppError('A bed is 1 to 12 squares each way.');
   const nb: Bed = { ...b, name: cleanName(next.name, NAME_MAX) || b.name, cols: next.cols, rows: next.rows, updatedAt: Date.now() };
   const { kept, lost } = b.cols === nb.cols && b.rows === nb.rows ? { kept: [], lost: [] } : resized(b, nb.cols, nb.rows, data.plantings);
   store(() => db.batch(() => {
@@ -108,8 +109,8 @@ export function deleteBed(id: string) {
 /** Plants a crop in the given squares of a bed. A square that already has this crop keeps its variety. */
 export function plant(bedId: string, cells: readonly number[], crop: string) {
   const b = data.beds.find(x => x.id === bedId);
-  if (!b) throw new Error('That bed has been deleted.');
-  if (!cropOf(crop, data.own)) throw new Error('That crop has been deleted.');
+  if (!b) throw new AppError('That bed has been deleted.');
+  if (!cropOf(crop, data.own)) throw new AppError('That crop has been deleted.');
   const ok = [...new Set(cells)].filter(c => Number.isInteger(c) && c >= 0 && c < b.cols * b.rows);
   if (!ok.length) return;
   const now = Date.now();
@@ -134,7 +135,7 @@ export function clearSquares(bedId: string, cells: readonly number[]) {
 
 export function setVariety(bedId: string, cell: number, variety: string) {
   const p = data.plantings.find(x => x.bedId === bedId && x.cell === cell);
-  if (!p) throw new Error('That square has been cleared.');
+  if (!p) throw new AppError('That square has been cleared.');
   const v = cleanName(variety, VARIETY_MAX);
   if (v === p.variety) return;
   const next = { ...p, variety: v, updatedAt: Date.now() };
@@ -156,13 +157,13 @@ export function tick(keys: readonly string[], on: boolean, todayIso: string) {
 // ---- own crops (Pro to add; editing and deleting stay free) ----
 export function saveOwnCrop(c: Omit<Crop, 'id' | 'own'> & { id?: string }): Crop {
   const editing = c.id ? data.own.find(x => x.id === c.id) : undefined;
-  if (c.id && !editing) throw new Error('That crop has been deleted.');
-  if (!editing && !isPro()) throw new Error(NEEDS_PRO.own);
-  if (!editing && data.own.length >= OWN_MAX) throw new Error(`Sowplot holds up to ${OWN_MAX} of your own crops.`);
+  if (c.id && !editing) throw new AppError('That crop has been deleted.');
+  if (!editing && !isPro()) throw new AppError(NEEDS_PRO.own);
+  if (!editing && data.own.length >= OWN_MAX) throw new AppError(`Sowplot holds up to ${OWN_MAX} of your own crops.`);
   const name = cleanName(c.name, NAME_MAX);
   const next: Crop = { ...c, id: editing?.id ?? `own-${newId()}`, name, short: cleanName(c.short, 3) || name.slice(0, 2), own: true };
-  if (!isOwnCrop(next)) throw new Error('Give the crop a name, and check its numbers.');
-  if (data.own.some(x => x.id !== next.id && fold(x.name) === fold(name))) throw new Error(`You already have a crop called ${name}.`);
+  if (!isOwnCrop(next)) throw new AppError('Give the crop a name, and check its numbers.');
+  if (data.own.some(x => x.id !== next.id && fold(x.name) === fold(name))) throw new AppError(`You already have a crop called ${name}.`);
   store(() => db.put('own', next.id, next));
   commit({ own: editing ? data.own.map(x => (x.id === next.id ? next : x)) : [...data.own, next] });
   return next;
