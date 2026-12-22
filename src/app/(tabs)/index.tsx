@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BedPreview } from '@/components/bed-grid';
 import { notify } from '@/components/confirm';
 import { Seedling } from '@/components/crop-mark';
+import { gardenForFile, useFileAction } from '@/components/file-action';
 import { Body, Button, Card, Muted, Screen, Title, useBigText } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { longMonthDay } from '@/lib/dates';
@@ -13,7 +14,7 @@ import { grown } from '@/lib/garden';
 import { FREE_BEDS, MAX_BEDS, sizeText } from '@/lib/model';
 import { planHtml } from '@/lib/print';
 import { isPro, NEEDS_PRO, usePro } from '@/lib/pro';
-import { canAddBed, gardenUnreadable, getData, READ_FAILED, retryRead, useData } from '@/lib/store';
+import { canAddBed, gardenUnreadable, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
 import { AppError, errorWords } from '@/lib/error-words';
 
@@ -26,6 +27,22 @@ export default function Garden() {
   const st = useSt();
   const c = useC();
   const big = useBigText();
+  const print = useFileAction(async signal => {
+    if (!pro) { notify('Sowplot Pro', NEEDS_PRO.print); router.push('/pro'); return; }
+    try {
+      const garden = await gardenForFile();
+      if (!garden || signal.aborted) return;
+      // Pro is checked again just before the print sheet opens: a refund meanwhile stops it.
+      if (!isPro()) throw new AppError(NEEDS_PRO.print);
+      await Print.printAsync({ html: planHtml(garden, today) });
+    } catch (e) {
+      if (signal.aborted) return;
+      // Closing the print sheet without printing is not an error.
+      if (/cancel/i.test(String((e as Error)?.message ?? ''))) return; // raw-ok: read, not shown
+      notify("Couldn't open the print sheet", errorWords(e));
+    }
+  });
+
   if (!d.settings.onboarded && !gardenUnreadable()) return <Redirect href="/welcome" />;
 
   const s = d.settings;
@@ -36,20 +53,6 @@ export default function Garden() {
     if (d.beds.length >= MAX_BEDS) { notify('Bed limit', NEEDS_PRO.full); return; }
     if (!canAddBed(d, pro)) { notify('Sowplot Pro', NEEDS_PRO.beds); router.push('/pro'); return; }
     router.push('/bed-edit');
-  };
-
-  const print = async () => {
-    if (!pro) { notify('Sowplot Pro', NEEDS_PRO.print); router.push('/pro'); return; }
-    try {
-      // Pro is checked again just before the print sheet opens: a refund meanwhile stops it.
-      if (!isPro()) throw new AppError(NEEDS_PRO.print);
-      if (gardenUnreadable() && !retryRead()) throw new AppError(READ_FAILED);
-      await Print.printAsync({ html: planHtml(getData(), today) });
-    } catch (e) {
-      // Closing the print sheet without printing is not an error.
-      if (/cancel/i.test(String((e as Error)?.message ?? ''))) return; // raw-ok: read, not shown
-      notify("Couldn't open the print sheet", errorWords(e));
-    }
   };
 
   return (
@@ -91,7 +94,7 @@ export default function Garden() {
 
       <Button label={canAddBed(d, pro) || d.beds.length >= MAX_BEDS ? 'Add a bed' : 'Add a bed · Pro'} onPress={addBed} kind={d.beds.length ? 'quiet' : 'primary'}
         hint={canAddBed(d, pro) ? undefined : d.beds.length >= MAX_BEDS ? `Sowplot holds up to ${MAX_BEDS} beds` : `Free has ${FREE_BEDS} beds. More is part of Sowplot Pro`} />
-      {d.beds.length ? <Button label={pro ? 'Print the plan' : 'Print the plan · Pro'} kind="quiet" onPress={() => void print()}
+      {d.beds.length ? <Button label={print.waiting ? 'Waiting to print… Tap to cancel' : pro ? 'Print the plan' : 'Print the plan · Pro'} kind="quiet" onPress={print.press}
         hint="Every bed and this season's dates, on paper or as a PDF" /> : null}
       {!pro && d.beds.length >= FREE_BEDS ? <Muted>Free has {plural(FREE_BEDS, 'bed', 'beds')} of any size. Sowplot Pro adds up to {MAX_BEDS}.</Muted> : null}
     </Screen>

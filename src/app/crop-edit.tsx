@@ -87,8 +87,8 @@ export default function CropEdit() {
     <Screen edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: old ? 'Edit crop' : 'Your own crop' }} />
       <H2>Name</H2>
-      <Field value={name} onChangeText={setName} placeholder="e.g. Cherry tomato" maxLength={NAME_MAX} accessibilityLabel="Crop name" />
-      <Field value={shortName} onChangeText={t => setShort(t.slice(0, 3))} placeholder={`Letters on the square (${name.trim().slice(0, 2) || 'Ct'})`} maxLength={3} accessibilityLabel="Letters on the square, up to 3" autoCorrect={false} />
+      <Field value={name} onChangeText={setName} placeholder="Crop name (required)" maxLength={NAME_MAX} accessibilityLabel="Crop name" />
+      <Field value={shortName} onChangeText={t => setShort(t.slice(0, 3))} placeholder="Letters on the square (optional)" maxLength={3} accessibilityLabel="Letters on the square, up to 3" autoCorrect={false} />
       <Segmented<Group> options={(Object.keys(GROUP_NAMES) as Group[]).map(g => [g, GROUP_NAMES[g]])} value={group} onChange={setGroup} />
 
       <H2>Plants per square</H2>

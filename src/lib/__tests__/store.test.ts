@@ -125,8 +125,9 @@ test('restoring a backup replaces the whole garden in one step', () => {
   s = open();
   expect(s.getData().beds).toHaveLength(1);
 });
+
 test('43hn: each damaged setting survives replacement verbatim and counts until repaired', () => {
-  open();
+  open().addBed(2, 2);
   const raw = fake().raw('sowplot.db') as ReturnType<ReturnType<typeof fake>['raw']> & { prepare(sql: string): { all(): { json: string }[] } };
   for (const broken of ['  torn ', '"bad"']) {
     raw.exec(`INSERT OR REPLACE INTO item VALUES ('setting','units','${broken}')`);
@@ -150,4 +151,15 @@ test('43hs: no file of stand-ins, and count each damaged row once even after dis
   expect(() => s.fileData()).toThrow(/2/);
   s.addBed(2, 3);
   expect(open().fileData()).toMatchObject({ missing: 2, data: { beds: [{ cols: 2 }] } });
+});
+
+test('43hn: saving another date does not repair an unreadable date with a blank', () => {
+  open().addBed(2, 2);
+  const raw = fake().raw('sowplot.db');
+  raw.exec("INSERT INTO item VALUES ('setting','lastFrost','broken')");
+  raw.close();
+  open().setFrost({ lastFrost: null, firstFrost: '10-15', noFrost: false });
+  expect(open().fileData().missing).toBe(1);
+  open().setFrost({ lastFrost: '04-01', firstFrost: '10-15', noFrost: false });
+  expect(open().fileData().missing).toBe(0);
 });

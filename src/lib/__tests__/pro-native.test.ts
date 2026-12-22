@@ -151,3 +151,34 @@ test('43hu: an older history answer cannot revoke a newer purchase, and a live r
   await flush();
   expect(pro.isPro()).toBe(false);
 });
+
+test('43hm: Restore takes over from Buy and cannot end a wait that started during sync', async () => {
+  let reject!: (e: unknown) => void;
+  mockKit.requestPurchase.mockReturnValueOnce(new Promise((_, no) => { reject = no; }));
+  const buy = pro.buy();
+  await flush();
+  const restore = pro.restore();
+  error({ code: 'cancel' });
+  reject({ code: 'cancel' });
+  expect(pro._state().busy).toBe(true);
+  error({ code: 'pending' });
+  await buy;
+  await restore;
+  expect(pro._state()).toMatchObject({ busy: false, status: 'waiting', error: WAITING });
+});
+
+test('43hu: a notice during Restore is newer than that account sync', async () => {
+  await pro.startPro();
+  const restore = pro.restore();
+  await update(paid);
+  expect(await restore).toBe('restored');
+  expect(pro.isPro()).toBe(true);
+});
+
+test('43hm: a late keychain read cannot contradict the store after a negative check', async () => {
+  mockRead.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockResolvedValue('1 42');
+  await pro.startPro();
+  mockKit.getAvailablePurchases.mockRejectedValue(Error());
+  await pro.refresh();
+  expect(pro.isPro()).toBe(false);
+});

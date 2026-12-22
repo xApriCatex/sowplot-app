@@ -48,17 +48,36 @@ export const loadProblem = () => problem;
 
 export function loadAll(): Data {
   const d = open();
-  let unparsed = 0;
   const rows: Record<Kind, [string, unknown][]> = { bed: [], planting: [], done: [], own: [], setting: [] };
-  for (const r of d.getAllSync<{ kind: string; id: string; json: string }>('SELECT kind, id, json FROM item')) {
-    if (!(r.kind in rows)) { unparsed++; continue; }
-    try { rows[r.kind as Kind].push([r.id, JSON.parse(r.json)]); } catch { unparsed++; }
+  const stored = d.getAllSync<{ kind: Kind; id: string; json: string }>('SELECT kind, id, json FROM item');
+  for (const { kind, id, json } of stored) {
+    if (!Object.hasOwn(rows, kind)) continue;
+    try {
+      const value = JSON.parse(json);
+      if (kind !== 'setting' && kind !== 'done' && value?.id !== id) continue;
+      rows[kind].push([id, value]);
+    } catch { /* counted below with the rows rejected by checkData */ }
   }
-  const { data, bad } = checkData({
+  const { data } = checkData({
     beds: rows.bed.map(r => r[1]), plantings: rows.planting.map(r => r[1]), own: rows.own.map(r => r[1]),
     done: Object.fromEntries(rows.done), settings: Object.fromEntries(rows.setting),
   });
-  problem = bad + unparsed;
+  const kept = {
+    bed: new Set(data.beds.map(b => b.id)), planting: new Set(data.plantings.map(p => p.id)),
+    own: new Set(data.own.map(c => c.id)), done: new Set(Object.keys(data.done)),
+    setting: new Set(rows.setting.filter(([k, v]) => Object.hasOwn(data.settings, k)
+      && data.settings[k as keyof Data['settings']] === v).map(([k]) => k)),
+  };
+  const damaged = stored.filter(r => !Object.hasOwn(kept, r.kind) || !kept[r.kind].has(r.id));
+  // Keep the original in place until a real edit replaces it. Archive each distinct version once,
+  // before allowing any writes, including a whole-garden restore.
+  if (damaged.length) tx(() => {
+    d.execSync('CREATE TABLE IF NOT EXISTS rescue (kind TEXT, id TEXT, json TEXT, UNIQUE(kind,id,json))');
+    for (const { kind, id } of damaged) {
+      d.runSync('INSERT OR IGNORE INTO rescue SELECT kind,id,json FROM item WHERE kind=? AND id=?', kind, id);
+    }
+  });
+  problem = damaged.length;
   return data;
 }
 

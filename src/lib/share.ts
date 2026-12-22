@@ -16,7 +16,7 @@ export function sweepShares() {}
 export const READ_FAILED = "Sowplot couldn't read that file. Nothing was changed. Choose the backup again, or save a fresh copy of it first.";
 
 /** Ends on every outcome (43ce): picked, Cancel (oncancel), or a file the browser couldn't read. */
-export async function pickText(): Promise<string | null> {
+export async function pickText(signal?: AbortSignal): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -27,6 +27,7 @@ export async function pickText(): Promise<string | null> {
       if (!f) { resolve(null); return; }
       f.text().then(resolve, e => { console.warn('backup read', e); reject(new AppError(READ_FAILED)); });
     };
+    signal?.addEventListener('abort', () => resolve(null), { once: true });
     input.click();
   });
 }

@@ -5,13 +5,14 @@ import { View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
 import { confirm, notify } from '@/components/confirm';
+import { gardenForFile, useFileAction } from '@/components/file-action';
 import { Body, Group, H2, Muted, Row, Screen, Segmented, Title } from '@/components/ui';
 import { backupName, makeBackup, readBackup } from '@/lib/backup';
 import { longMonthDay } from '@/lib/dates';
 import type { Units } from '@/lib/model';
 import { usePro } from '@/lib/pro';
 import { pickText, shareText } from '@/lib/share';
-import { gardenUnreadable, getData, READ_FAILED, replaceGarden, retryRead, setFlash, setSetting, useData } from '@/lib/store';
+import { getData, replaceGarden, setFlash, setSetting, useData } from '@/lib/store';
 import { errorWords } from '@/lib/error-words';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -23,26 +24,27 @@ export default function Settings() {
   const frost = s.noFrost ? 'No frost' : s.lastFrost && s.firstFrost ? `${longMonthDay(s.lastFrost)} – ${longMonthDay(s.firstFrost)}`
     : s.lastFrost ? `Last ${longMonthDay(s.lastFrost)}` : s.firstFrost ? `First ${longMonthDay(s.firstFrost)}` : 'Not set';
 
-  const saveBackup = async () => {
-    // A garden that couldn't be read is never saved as a backup: it would be an empty file that later restores over the real one.
-    if (gardenUnreadable() && !retryRead()) { notify("Couldn't save the backup", READ_FAILED); return; }
-    try { await shareText(makeBackup(getData()), backupName(), 'application/json'); }
-    catch (e) { notify("Couldn't save the backup", errorWords(e)); }
-  };
-
-  const restore = async () => {
+  const saveBackup = useFileAction(async signal => {
     try {
-      const text = await pickText();
-      if (text === null) return;
+      const garden = await gardenForFile();
+      if (!garden || signal.aborted) return;
+      await shareText(makeBackup(garden), backupName(), 'application/json', () => !signal.aborted);
+    } catch (e) { if (!signal.aborted) notify("Couldn't save the backup", errorWords(e)); }
+  });
+
+  const restore = useFileAction(async signal => {
+    try {
+      const text = await pickText(signal);
+      if (text === null || signal.aborted) return;
       const r = readBackup(text);
       const now = getData();
       const ok = await confirm('Replace this garden?',
         `The backup has ${plural(r.beds, 'bed', 'beds')} and ${plural(r.squares, 'planted square', 'planted squares')}. It replaces everything here now (${plural(now.beds.length, 'bed', 'beds')}).`,
         'Restore');
-      if (!ok) return;
+      if (!ok || signal.aborted) return;
       if (attempt(() => replaceGarden(r.next), "Couldn't restore")) setFlash(`Restored ${plural(r.beds, 'bed', 'beds')}.`);
-    } catch (e) { notify("Couldn't restore", errorWords(e)); }
-  };
+    } catch (e) { if (!signal.aborted) notify("Couldn't restore", errorWords(e)); }
+  });
 
   return (
     <Screen>
@@ -57,8 +59,8 @@ export default function Settings() {
 
       <H2>Garden backup</H2>
       <Group>
-        <Row label="Save a garden backup" onPress={() => { void saveBackup(); }} hint="A small file with every bed, square, tick and your own crops" />
-        <Row label="Restore from a backup" onPress={() => { void restore(); }} hint="Replaces the garden on this phone with the one in the file" />
+        <Row label={saveBackup.waiting ? 'Saving backup… Tap to cancel' : 'Save a garden backup'} onPress={saveBackup.press} hint={saveBackup.waiting ? 'Stop waiting' : "A small file with every bed, square, tick and your own crops"} />
+        <Row label={restore.waiting ? 'Waiting for Files… Tap to cancel' : 'Restore from a backup'} onPress={restore.press} hint={restore.waiting ? 'Stop waiting' : "Replaces the garden on this phone with the one in the file"} />
       </Group>
       <Muted>Keep a backup in Files or iCloud Drive for a new phone. Backup and restore are free.</Muted>
 

@@ -65,7 +65,7 @@ export default function BedEdit() {
     <Screen edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: bed ? 'Rename or resize' : 'New bed' }} />
       <H2>Name</H2>
-      <Field value={name} onChangeText={setName} placeholder={bed ? bed.name : 'e.g. Back fence bed'} maxLength={NAME_MAX} accessibilityLabel="Bed name" returnKeyType="done" />
+      <Field value={name} onChangeText={setName} placeholder={bed ? 'Leave blank to keep the name' : 'Bed name (optional)'} maxLength={NAME_MAX} accessibilityLabel="Bed name" returnKeyType="done" />
       <H2>Size</H2>
       <Muted>One square is {units === 'ft' ? '1 ft' : '30 cm'} each way. Count the inside of the bed.</Muted>
       <Stepper label="Across" value={cols} onChange={setCols} unit={unit} />

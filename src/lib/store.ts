@@ -55,6 +55,18 @@ export const getData = (): Data => data;
 /** True while the saved garden could not be read. */
 export const gardenUnreadable = () => readFailed;
 
+// Recheck the saved rows, independent of the dismissible launch notice.
+export function fileData() {
+  if (readFailed && !retryRead()) throw new AppError(READ_FAILED);
+  let snapshot: Data;
+  try { snapshot = db.loadAll(); } catch { throw new AppError(READ_FAILED); }
+  const missing = db.loadProblem();
+  if (missing && !snapshot.beds.length && !snapshot.own.length && !Object.keys(snapshot.done).length) {
+    throw new AppError(`Sowplot couldn't read ${missing} saved ${missing === 1 ? 'entry' : 'entries'}, so there's no garden to save.`);
+  }
+  return { data: snapshot, missing };
+}
+
 type Notice = { flash: { text: string; at: number } | null; problem: number; readFailed: boolean };
 let notice: Notice = { flash: null, problem: readFailed ? 0 : db.loadProblem(), readFailed };
 function setNotice(n: Partial<Notice>) { notice = { ...notice, ...n }; }
@@ -187,9 +199,9 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
 /** Both frost dates at once (or "no frost"), so the calendar never shows a half-changed pair. */
 export function setFrost(next: Pick<Settings, 'lastFrost' | 'firstFrost' | 'noFrost'>) {
   store(() => db.batch(() => {
-    db.put('setting', 'lastFrost', next.lastFrost);
-    db.put('setting', 'firstFrost', next.firstFrost);
-    db.put('setting', 'noFrost', next.noFrost);
+    for (const key of ['lastFrost', 'firstFrost', 'noFrost'] as const) {
+      if (next[key] !== data.settings[key]) db.put('setting', key, next[key]);
+    }
   }));
   commit({ settings: { ...data.settings, ...next } });
 }

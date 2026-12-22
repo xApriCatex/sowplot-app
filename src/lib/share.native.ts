@@ -16,9 +16,9 @@ export async function shareText(text: string, name: string, mimeType: string, st
   const dir = new Directory(shares(), `${Date.now()}-${++seq}`);
   dir.create({ intermediates: true, idempotent: true });
   const f = new File(dir, name);
-  f.create();
-  await f.write(text);
   try {
+    f.create();
+    await f.write(text);
     if (stillAllowed && !stillAllowed()) throw new AppError(refusal);
     await Sharing.shareAsync(f.uri, { mimeType, dialogTitle: 'Save or send', UTI: 'public.json' });
   } finally {
@@ -43,18 +43,27 @@ export const READ_FAILED = "Sowplot couldn't read that file. Nothing was changed
  * Lets the user pick a backup file; returns its text, or null if they cancelled (or a picker is already open: one at a
  * time, rule 43ce). A picker or file that fails gets a plain refusal; every outcome lets the next pick open.
  */
-let picking = false;
-export async function pickText(): Promise<string | null> {
-  if (picking) return null;
-  picking = true;
+let picking: object | null = null;
+export async function pickText(signal?: AbortSignal): Promise<string | null> {
+  if (picking || signal?.aborted) return null;
+  const run = {};
+  picking = run;
+  const release = () => { if (picking === run) picking = null; };
+  signal?.addEventListener('abort', release);
   try {
     let r: DocumentPicker.DocumentPickerResult;
     try { r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'public.json', '*/*'], copyToCacheDirectory: true }); }
-    catch (e) { console.warn('backup picker', e); throw new AppError(PICK_FAILED); }
+    catch (e) { if (signal?.aborted) return null; console.warn('backup picker', e); throw new AppError(PICK_FAILED); }
     if (r.canceled || !r.assets?.[0]) return null;
     const f = new File(r.assets[0].uri);
-    try { return f.textSync(); }
-    catch (e) { console.warn('backup read', e); throw new AppError(READ_FAILED); }
+    try {
+      if (signal?.aborted) return null;
+      const text = await f.text();
+      return signal?.aborted ? null : text;
+    } catch (e) { if (signal?.aborted) return null; console.warn('backup read', e); throw new AppError(READ_FAILED); }
     finally { try { if (f.exists) f.delete(); } catch { /* as above */ } }
-  } finally { picking = false; }
+  } finally {
+    signal?.removeEventListener('abort', release);
+    release();
+  }
 }
