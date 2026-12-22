@@ -10,7 +10,7 @@ jest.mock('../pro', () => ({
 }));
 
 type Store = typeof import('../store');
-const fake = () => require('expo-sqlite').__fake as { reset(): void; raw(f: string): { exec(s: string): void; close(): void } };
+const fake = () => require('expo-sqlite').__fake as { reset(): void; raw(f: string): { exec(s: string): void; close(): void; prepare(sql: string): { all(): { json: string }[] } } };
 /** Opens the app afresh, as after closing it on the phone. */
 const open = (): Store => { jest.resetModules(); return require('../store') as Store; };
 
@@ -128,7 +128,7 @@ test('restoring a backup replaces the whole garden in one step', () => {
 
 test('43hn: each damaged setting survives replacement verbatim and counts until repaired', () => {
   open().addBed(2, 2);
-  const raw = fake().raw('sowplot.db') as ReturnType<ReturnType<typeof fake>['raw']> & { prepare(sql: string): { all(): { json: string }[] } };
+  const raw = fake().raw('sowplot.db');
   for (const broken of ['  torn ', '"bad"']) {
     raw.exec(`INSERT OR REPLACE INTO item VALUES ('setting','units','${broken}')`);
     const s = open();
@@ -162,4 +162,18 @@ test('43hn: saving another date does not repair an unreadable date with a blank'
   expect(open().fileData().missing).toBe(1);
   open().setFrost({ lastFrost: '04-01', firstFrost: '10-15', noFrost: false });
   expect(open().fileData().missing).toBe(0);
+});
+
+test('43hs: both file actions ask before using a partial garden and honour Cancel', async () => {
+  open().addBed(3, 2);
+  const raw = fake().raw('sowplot.db');
+  raw.exec("INSERT INTO item VALUES ('own','a','{}'),('setting','units','bad')");
+  raw.close();
+  const s = open();
+  s.dismissProblem();
+  const ask = jest.spyOn(require('../../components/confirm'), 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const { gardenForFile } = require('../../components/file-action');
+  expect(await gardenForFile()).toBeNull();
+  expect(ask).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('2 saved entries'), 'Continue');
+  expect(await gardenForFile()).toEqual(s.getData());
 });

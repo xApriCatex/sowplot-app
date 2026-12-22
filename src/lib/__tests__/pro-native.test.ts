@@ -182,3 +182,21 @@ test('43hm: a late keychain read cannot contradict the store after a negative ch
   await pro.refresh();
   expect(pro.isPro()).toBe(false);
 });
+
+test('43hm: the duplicate error of a rejected purchase does not release a second Buy', async () => {
+  mockKit.requestPurchase.mockRejectedValueOnce({ code: 'cancel' });
+  await pro.buy();
+  expect(pro._state().busy).toBe(false);
+  await pro.buy();
+  error({ code: 'cancel' });
+  expect(pro._state().busy).toBe(true);
+});
+
+test('43hu: an explicit refund beats the same stale transaction still on the active list', async () => {
+  await pro.startPro();
+  await update(paid);
+  mockKit.getAvailablePurchases.mockResolvedValue([paid]);
+  await update({ ...paid, revocationDateIOS: 2 });
+  await flush();
+  expect(pro.isPro()).toBe(false);
+});

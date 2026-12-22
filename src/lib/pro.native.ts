@@ -175,12 +175,13 @@ const revoked = (p: object) => (p as { revocationDateIOS?: number | null }).revo
 
 // Only a matching refund or a successful account sync with no trace ends a live notice.
 let reported: IAP.Purchase | null = null;
+const refunds = new Set<string>(); // a stale list cannot reverse an explicit refund notice
 async function takenBack(p: IAP.Purchase, synced = false) {
   const kit = iap;
   if (!kit) return false;
   const all = await limited(async () => kit.getAvailablePurchases({ onlyIncludeActiveItemsIOS: false }), null, STORE_MS);
   if (!all) return false;
-  const records = all.filter(t => t.productId === SKU && t.purchaseState !== 'pending');
+  const records = all.filter(t => t.productId === SKU && t.purchaseState !== 'pending' && !refunds.has(t.id));
   const mine = records.find(t => t.id === p.id);
   return !records.some(t => !revoked(t)) && (mine ? revoked(mine) : synced);
 }
@@ -189,7 +190,7 @@ async function purchases(synced = false) {
   const kit = iap;
   if (!kit) return null;
   const list = await limited(async () => kit.getAvailablePurchases({ onlyIncludeActiveItemsIOS: true }), null, STORE_MS);
-  const owned = list?.filter(p => p.productId === SKU && p.purchaseState !== 'pending' && !revoked(p));
+  const owned = list?.filter(p => p.productId === SKU && p.purchaseState !== 'pending' && !revoked(p) && !refunds.has(p.id));
   const mine = reported;
   if (!mine || owned?.length) return owned ?? null;
   if (await takenBack(mine, synced && !!list)) return [];
@@ -281,9 +282,11 @@ function listen(kit: typeof IAP): boolean {
       if (p.purchaseState === 'pending') return waiting();
       changes++;
       if (revoked(p)) {
+        refunds.add(p.id);
         if (reported?.id === p.id) void revoke();
         return void refresh();
       }
+      if (refunds.has(p.id)) return void refresh();
       reported = p;
       const saved = grant([p]);
       const check = startCheck();
@@ -373,7 +376,7 @@ export async function loadPrice() {
 let buyRun = 0;
 let openBuys = 0;
 let crossed = false; // more than one purchase has been out at once, and not all have answered
-let gaveUp = false; // one was given up on in this session: its error may still come, so each purchase goes by its own answer
+let gaveUp = false; // a past request may still send an untagged error, so use each purchase's own answer
 export async function buy() {
   if (state.busy || state.status === 'waiting' || isPro()) return;
   set({ busy: true, error: null });
@@ -392,6 +395,8 @@ export async function buy() {
     // Usually also reported by purchaseErrorListener; handled here too so a failure is never silent.
     const err = e as { code?: string; message?: string };
     if (run !== buyRun || !state.busy) return;
+    // The promise answered first. Its untagged listener error may still arrive during another Buy.
+    gaveUp = true;
     if (isPending(err?.code)) return waiting();
     if (!isPro()) {
       set({ busy: false, error: err?.code === iap.ErrorCode.UserCancelled ? null : purchaseWords(err, NO_STORE, BUY_FAILED) });
