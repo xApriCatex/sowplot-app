@@ -37,8 +37,13 @@ let depth = 0;
 function tx(f: () => void) {
   if (depth) { f(); return; }
   const d = open();
+  let saved = false;
   depth++;
-  try { d.withTransactionSync(f); } finally { depth--; }
+  try { d.withTransactionSync(f); saved = true; } finally {
+    depth--;
+    if (saved && copied) owed = []; // the damaged originals are safe only once the whole change is saved
+    copied = false;
+  }
 }
 export const batch = tx;
 
@@ -69,30 +74,43 @@ export function loadAll(): Data {
       && data.settings[k as keyof Data['settings']] === v).map(([k]) => k)),
   };
   const damaged = stored.filter(r => !Object.hasOwn(kept, r.kind) || !kept[r.kind].has(r.id));
-  // Keep the original in place until a real edit replaces it. Archive each distinct version once,
-  // before allowing any writes, including a whole-garden restore.
-  if (damaged.length) tx(() => {
-    d.execSync('CREATE TABLE IF NOT EXISTS rescue (kind TEXT, id TEXT, json TEXT, UNIQUE(kind,id,json))');
-    for (const { kind, id } of damaged) {
-      d.runSync('INSERT OR IGNORE INTO rescue SELECT kind,id,json FROM item WHERE kind=? AND id=?', kind, id);
-    }
-  });
+  // The originals stay in place; each is also copied once before anything may replace it. A full phone that can't take the
+  // copy still opens the garden: the copy is then owed, and the first save makes it or fails as a save.
+  owed = damaged;
+  try { rescue(); } catch (e) { console.warn('damaged rows not copied yet', e); }
   problem = damaged.length;
   return data;
 }
 
+let owed: { kind: string; id: string }[] = []; // damaged rows whose original is not copied yet
+let copied = false; // copied by the change now running
+function rescue() {
+  if (!owed.length || copied) return;
+  const d = open();
+  tx(() => {
+    d.execSync('CREATE TABLE IF NOT EXISTS rescue (kind TEXT, id TEXT, json TEXT, UNIQUE(kind,id,json))');
+    for (const { kind, id } of owed) {
+      d.runSync('INSERT OR IGNORE INTO rescue SELECT kind,id,json FROM item WHERE kind=? AND id=?', kind, id);
+    }
+    copied = true;
+  });
+}
+
 export function put(kind: Kind, id: string, value: unknown) {
+  rescue();
   open().runSync('INSERT OR REPLACE INTO item (kind, id, json) VALUES (?, ?, ?)', kind, id, JSON.stringify(value));
 }
 
 export function del(kind: Kind, ids: readonly string[]) {
   if (!ids.length) return;
+  rescue();
   const d = open();
   tx(() => { for (const id of ids) d.runSync('DELETE FROM item WHERE kind = ? AND id = ?', kind, id); });
 }
 
 /** Replaces everything in one step (restoring a backup, or deleting everything). */
 export function replaceAll(next: Data) {
+  rescue();
   const d = open();
   tx(() => {
     d.runSync('DELETE FROM item');

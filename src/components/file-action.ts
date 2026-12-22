@@ -10,13 +10,16 @@ export async function gardenForFile() {
   return data;
 }
 
-// A second tap stops waiting. Only the current request can clear its own label.
+// A later tap stops waiting; the second half of a double tap does not. Only the current request can clear its own label.
+const DOUBLE_TAP_MS = 1000;
 export function useFileAction(work: (signal: AbortSignal) => Promise<void>) {
   const current = useRef<AbortController | null>(null);
+  const since = useRef(0);
   const [waiting, setWaiting] = useState(false);
   useEffect(() => () => { current.current?.abort(); current.current = null; }, []);
   const press = async () => {
     if (current.current) {
+      if (performance.now() - since.current < DOUBLE_TAP_MS) return;
       current.current.abort();
       current.current = null;
       setWaiting(false);
@@ -24,6 +27,7 @@ export function useFileAction(work: (signal: AbortSignal) => Promise<void>) {
     }
     const run = new AbortController();
     current.current = run;
+    since.current = performance.now();
     setWaiting(true);
     try { await work(run.signal); }
     finally {

@@ -141,6 +141,27 @@ test('43hn: each damaged setting survives replacement verbatim and counts until 
   raw.close();
 });
 
+test('43hn: a full phone that refuses the copy still opens the garden, and nothing replaces the damaged row until it is copied', () => {
+  open().addBed(2, 2);
+  const raw = fake().raw('sowplot.db');
+  raw.exec("INSERT INTO item VALUES ('setting','units','torn')");
+  raw.exec("CREATE TABLE rescue (kind TEXT, id TEXT, json TEXT, UNIQUE(kind,id,json)); CREATE TRIGGER full BEFORE INSERT ON rescue BEGIN SELECT RAISE(ABORT, 'full'); END");
+  const s = open();
+  expect(s.gardenUnreadable()).toBe(false);
+  expect(s.getData().beds).toHaveLength(1);
+  expect(() => s.setSetting('units', 'cm')).toThrow(/Couldn't save/);
+  expect(() => s.setFrost({ lastFrost: '04-01', firstFrost: null, noFrost: false })).toThrow(/Couldn't save/);
+  const units = () => raw.prepare("SELECT json FROM item WHERE id = 'units'").all().map(r => r.json);
+  expect(units()).toEqual(['torn']);
+  raw.exec('DROP TRIGGER full');
+  s.setFrost({ lastFrost: '04-01', firstFrost: null, noFrost: false });
+  s.setSetting('units', 'cm');
+  s.setSetting('units', 'ft');
+  expect(units()).toEqual(['"ft"']);
+  expect(raw.prepare('SELECT json FROM rescue').all().map(r => r.json)).toEqual(['torn']);
+  raw.close();
+});
+
 test('43hs: no file of stand-ins, and count each damaged row once even after dismissal and restart', () => {
   open();
   const raw = fake().raw('sowplot.db');
