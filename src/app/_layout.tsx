@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Notices } from '@/components/notices';
 import { startPro } from '@/lib/pro';
+import { watchLeaving } from '@/lib/rate';
 import { sweepShares } from '@/lib/share';
 import { F, useC } from '@/theme';
 
@@ -19,6 +20,7 @@ export default function RootLayout() {
   useEffect(() => {
     void startPro();
     sweepShares();
+    return watchLeaving(); // a rating request never outlives the visit it was earned in
   }, []);
   const base = c.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background: c.bg, card: c.bg, text: c.text, border: c.line, primary: c.accent } };

@@ -1,5 +1,6 @@
 // One bed: its squares to tap and plant. A tap on an empty square picks a crop for it; a tap on a planted one opens
-// it. "Select squares" plants or clears several at once. Below: what's in the bed, and rename/resize or delete.
+// it. "Select squares" plants or clears several at once. An empty bed offers ready-made plans; a planted one says what
+// comes next. Below: what's in the bed, and rename/resize or delete.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -8,7 +9,10 @@ import { attempt } from '@/components/attempt';
 import { BedGrid } from '@/components/bed-grid';
 import { confirm } from '@/components/confirm';
 import { CropChip } from '@/components/crop-mark';
-import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
+import { BedPlan } from '@/components/next-up';
+import { ReadyPlans } from '@/components/ready-plans';
+import { Body, Button, H2, Muted, Screen } from '@/components/ui';
+import { useLook } from '@/components/use-look';
 import { spacing } from '@/lib/crops';
 import { grown, squaresOf } from '@/lib/garden';
 import { sizeText } from '@/lib/model';
@@ -24,6 +28,7 @@ export default function BedScreen() {
   const [picking, setPicking] = useState(false);
   const [sel, setSel] = useState<ReadonlySet<number>>(new Set());
   const bed = d.beds.find(b => b.id === id);
+  useLook(id);
 
   if (!bed) {
     return (
@@ -37,6 +42,8 @@ export default function BedScreen() {
   const sq = squaresOf(bed.id, d.plantings);
   const g = grown({ beds: [bed], plantings: d.plantings, own: d.own });
   const cells = [...sel].sort((a, b) => a - b);
+  const total = bed.cols * bed.rows;
+  const full = sq.size === total;
 
   const tap = (cell: number) => {
     if (picking) {
@@ -50,7 +57,7 @@ export default function BedScreen() {
   };
   const startPicking = (cell?: number) => { setPicking(true); setSel(new Set(cell === undefined ? [] : [cell])); };
   const stop = () => { setPicking(false); setSel(new Set()); };
-  const all = () => setSel(new Set(Array.from({ length: bed.cols * bed.rows }, (_, i) => i)));
+  const all = () => setSel(new Set(Array.from({ length: total }, (_, i) => i)));
   const plantSel = () => { router.push({ pathname: '/pick', params: { bed: bed.id, cells: cells.join(',') } }); stop(); };
   const clearSel = async () => {
     const planted = cells.filter(x => sq.has(x));
@@ -67,7 +74,7 @@ export default function BedScreen() {
   return (
     <Screen edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: bed.name }} />
-      <Muted style={NUM}>{sizeText(bed, d.settings.units)} · {sq.size} of {bed.cols * bed.rows} squares planted</Muted>
+      <Muted style={NUM}>{sizeText(bed, d.settings.units)} · {sq.size} of {total} squares planted</Muted>
 
       <BedGrid bed={bed} plantings={d.plantings} own={d.own} selected={picking ? sel : undefined} onPress={tap} onLongPress={c2 => startPicking(c2)} />
 
@@ -77,19 +84,25 @@ export default function BedScreen() {
           <Button label={sel.size ? `Plant ${plural(sel.size, 'square', 'squares')}` : 'Plant squares'} disabled={!sel.size} onPress={plantSel} />
           <View style={st.pair}>
             <View style={{ flex: 1 }}><Button label="Clear them" kind="danger" disabled={!cells.some(x => sq.has(x))} onPress={() => void clearSel()} /></View>
-            <View style={{ flex: 1 }}><Button label={sel.size === bed.cols * bed.rows ? 'None' : 'All'} kind="quiet"
-              onPress={sel.size === bed.cols * bed.rows ? () => setSel(new Set()) : all} /></View>
+            <View style={{ flex: 1 }}><Button label={sel.size === total ? 'None' : 'All'} kind="quiet"
+              onPress={sel.size === total ? () => setSel(new Set()) : all} /></View>
           </View>
           <Button label="Done" kind="quiet" onPress={stop} />
         </View>
       ) : (
-        <View style={{ gap: 10 }}>
-          <Muted>Tap a square to plant it. To plant a row or a block, select several squares.</Muted>
-          <Button label="Select squares" kind="quiet" onPress={() => startPicking()} hint="Plant or clear several squares at once" />
-        </View>
+        <>
+          {full ? null : <Muted>Tap a square to plant it.</Muted>}
+          <ReadyPlans bed={bed} />
+          {full ? <BedPlan bed={bed} /> : null}
+          <View style={{ gap: 6 }}>
+            <Button label="Select squares" kind="quiet" onPress={() => startPicking()} hint="Plant or clear several squares at once" />
+            <Muted>For planting or clearing a row or a block in one go.</Muted>
+          </View>
+          {full ? null : <BedPlan bed={bed} />}
+        </>
       )}
 
-      <H2>In this bed</H2>
+      {g.length ? <H2>In this bed</H2> : null}
       {g.length ? (
         <View style={st.group}>
           {g.map(x => (
@@ -102,7 +115,7 @@ export default function BedScreen() {
             </View>
           ))}
         </View>
-      ) : <Card><Body>Nothing planted yet.</Body></Card>}
+      ) : null}
 
       <View style={{ gap: 10, marginTop: 8 }}>
         <Button label="Rename or resize" kind="quiet" onPress={() => router.push({ pathname: '/bed-edit', params: { id: bed.id } })} />

@@ -41,6 +41,12 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
   );
 }
 
+/** The one button a page is for, under the scrolling part, so it is on screen at every phone and text size. */
+export function Footer({ children }: { children: ReactNode }) {
+  const st = useSt();
+  return <View style={st.footer}>{children}</View>;
+}
+
 export function Title({ children }: { children: ReactNode }) {
   const st = useSt();
   return <Text style={st.title} accessibilityRole="header" maxFontSizeMultiplier={HEADING_MAX}>{children}</Text>;
@@ -171,6 +177,7 @@ export function Group({ children }: { children: ReactNode }) {
 export const useSt = themed(c => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bg },
   scroll: { padding: S.m, paddingBottom: 140, gap: S.m, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  footer: { paddingHorizontal: S.m, paddingVertical: S.s, maxWidth: 640, width: '100%', alignSelf: 'center' },
   title: { fontFamily: F.serif, fontSize: 32, lineHeight: 40, fontWeight: '600', color: c.text, marginTop: S.s },
   h2: { fontFamily: F.serif, fontSize: 21, lineHeight: 27, fontWeight: '600', color: c.text, marginTop: S.s },
   body: { fontFamily: F.sans, fontSize: 17, lineHeight: 24, color: c.text },

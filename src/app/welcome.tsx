@@ -1,4 +1,5 @@
-// First run: the promise, then the first bed's size. No account.
+// First run: the promise, then the first bed's size, then that bed itself, ready to plant. No account. The frost dates are
+// asked for once there is something to date (BedPlan). The main button stays on screen at every phone and text size.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
@@ -6,9 +7,9 @@ import { useWindowDimensions, View } from 'react-native';
 import { attempt } from '@/components/attempt';
 import { BedPreview } from '@/components/bed-grid';
 import { Notices } from '@/components/notices';
-import { Body, Button, Card, Chip, Chips, Muted, Screen, Title } from '@/components/ui';
+import { Body, Button, Card, Chip, Chips, Footer, Muted, Screen, Title } from '@/components/ui';
 import type { Bed, Planting } from '@/lib/model';
-import { addBed, setSetting, useData } from '@/lib/store';
+import { addBed, getData, setSetting } from '@/lib/store';
 
 const SIZES: [number, number][] = [[4, 4], [4, 8], [3, 6], [2, 4], [3, 3]];
 
@@ -18,25 +19,30 @@ const SAMPLE: Planting[] = ['tomato', 'tomato', 'basil', 'pea', 'carrot', 'carro
   .flatMap((crop, cell) => (crop ? [{ id: `s${cell}`, bedId: 'sample', cell, crop, variety: '', updatedAt: 0 }] : []));
 
 export default function Welcome() {
-  const d = useData();
   const short = useWindowDimensions().height < 700; // an iPhone SE: a smaller picture keeps the words up the page
   const [step, setStep] = useState(1);
   const [size, setSize] = useState<[number, number]>([4, 4]);
 
   const finish = (withBed: boolean) => {
+    let bedId = '';
     const ok = attempt(() => {
       // A bed made on an earlier try that failed after it (QA M9) is not made twice.
-      if (withBed && !d.beds.length) addBed(size[0], size[1]);
+      if (withBed) bedId = (getData().beds[0] ?? addBed(size[0], size[1])).id;
       setSetting('onboarded', true);
     });
     if (!ok) return;
     router.replace('/');
-    router.push('/frost');
+    if (bedId) router.push({ pathname: '/bed/[id]', params: { id: bedId } });
   };
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <View style={{ height: 24 }} />
+    <Screen edges={['top', 'left', 'right', 'bottom']} footer={
+      <Footer>
+        {step === 1 ? <Button label="Get started" big onPress={() => setStep(2)} />
+          : <Button label={`Make a ${size[0]} × ${size[1]} bed`} big onPress={() => finish(true)} />}
+      </Footer>
+    }>
+      <View style={{ height: short ? 4 : 24 }} />
       <Notices />{/* a failed read lands here looking like a first run; the bar says the garden is not lost */}
       {step === 1 ? (
         <>
@@ -48,7 +54,6 @@ export default function Welcome() {
             <Body>· Kept on this phone; Sowplot uploads nothing.</Body>
             <Body>· Two beds, every crop and the whole calendar are free.</Body>
           </Card>
-          <Button label="Get started" big onPress={() => setStep(2)} />
         </>
       ) : (
         <>
@@ -58,7 +63,6 @@ export default function Welcome() {
             {SIZES.map(([c, r]) => <Chip key={`${c}x${r}`} label={`${c} × ${r} ft`} on={size[0] === c && size[1] === r} onPress={() => setSize([c, r])} />)}
           </Chips>
           <View style={{ alignItems: 'center' }}><BedPreview bed={plot(size[0], size[1])} plantings={[]} own={[]} width={short ? 140 : 190} /></View>
-          <Button label={`Make a ${size[0]} × ${size[1]} bed`} big onPress={() => finish(true)} />
           <Button label="Skip for now" kind="quiet" onPress={() => finish(false)} />
           <Muted>Another size? Make this one, then change it with Rename or resize on the bed.</Muted>
         </>

@@ -5,12 +5,12 @@ import { CropChip } from '@/components/crop-mark';
 import { type Crop, spacing } from '@/lib/crops';
 import { F, themed, useC } from '@/theme';
 
-export function CropRow({ crop, onPress, right }: { crop: Crop; onPress: () => void; right?: string }) {
+export function CropRow({ crop, onPress, right, testID = `crop-${crop.id}` }: { crop: Crop; onPress: () => void; right?: string; testID?: string }) {
   const st = useCropSt();
   const c = useC();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${crop.name}${crop.own ? ', your own' : ''}, ${spacing(crop.perSquare)}${right ? `, ${right}` : ''}`}
-      testID={`crop-${crop.id}`} style={({ pressed }) => [st.row, pressed && { backgroundColor: c.cardHigh }]}>
+      testID={testID} style={({ pressed }) => [st.row, pressed && { backgroundColor: c.cardHigh }]}>
       <CropChip crop={crop} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={st.name}>{crop.name}{crop.own ? <Text style={st.own}>  · yours</Text> : null}</Text>

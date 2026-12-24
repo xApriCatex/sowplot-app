@@ -1,11 +1,11 @@
 // Frost dates: the last spring frost and the first autumn frost, as a month and a day. Every date in the plan counts
-// from these. Rough starting points are offered for someone who doesn't know theirs; local dates are better.
+// from these. Where you garden comes first: one tap sets both, as a rough start. Exact dates, which are better, sit below.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { attempt } from '@/components/attempt';
-import { Body, Button, Chip, Chips, H2, Muted, Screen, SwitchRow } from '@/components/ui';
+import { Body, Button, Chip, Chips, Footer, H2, Muted, Screen, SwitchRow } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { daysIn, frostsOf, longMonthDay, MON, monthDay, partsOf, seasonOf, short } from '@/lib/dates';
 import { PRESETS } from '@/lib/frost';
@@ -49,30 +49,37 @@ export default function Frost() {
   const today = useToday();
   const season = seasonOf(today, last, first);
   const eff = frostsOf(season, last, first);
+  // Nothing chosen and nothing saved before: there is nothing to save, so the button says what it does.
+  const nothing = !last && !first && !none && !s.lastFrost && !s.firstFrost && !s.noFrost;
   const save = () => { if (attempt(() => setFrost({ lastFrost: last, firstFrost: first, noFrost: none }))) router.back(); };
 
+  const thisSeason = eff.last || eff.first ? (
+    <Body style={NUM}>This season: {eff.last ? `last frost ${short(eff.last, true)}` : 'last frost not set'}, {eff.first ? `first frost ${short(eff.first, true)}` : 'first frost not set'}.</Body>
+  ) : null;
+
   return (
-    <Screen edges={['left', 'right', 'bottom']}>
-      <Body>Your sowing and planting dates count from the average date of your last spring frost, and of your first autumn frost.</Body>
-      <SwitchRow label="No frost where I garden" value={none} onChange={setNone} testID="no-frost" hint="Turns off the dated calendar" />
+    <Screen edges={['left', 'right', 'bottom']} footer={
+      <Footer><Button label={nothing ? 'Not now' : 'Save'} kind={nothing ? 'quiet' : 'primary'} big onPress={nothing ? () => router.back() : save} /></Footer>
+    }>
       {!none ? (
         <>
+          <H2>Where do you garden?</H2>
+          <Body>Every sowing and planting date counts from your last spring frost and your first autumn frost. Pick the nearest to start with:</Body>
+          <Chips>{PRESETS.map(p => <Chip key={p.id} label={p.label} on={last === p.last && first === p.first} onPress={() => { setLast(p.last); setFirst(p.first); }}
+            hint={`Last frost ${longMonthDay(p.last)}, first frost ${longMonthDay(p.first)}`} />)}</Chips>
+          {thisSeason}
+          <Muted>US zones are USDA hardiness zones. These are rough examples: real dates can be weeks different even within one zone or region, especially in hills and valleys. Change them below when you know your own.</Muted>
+          <H2>Or set your own dates</H2>
+          <Muted>A seed catalogue, your local extension service or the Met Office has local averages.</Muted>
           <DatePick label="Last spring frost" value={last} onChange={setLast} />
           <DatePick label="First autumn frost" value={first} onChange={setFirst} />
-          {eff.last || eff.first ? (
-            <Muted style={NUM}>This season: {eff.last ? `last frost ${short(eff.last, true)}` : 'last frost not set'}, {eff.first ? `first frost ${short(eff.first, true)}` : 'first frost not set'}.</Muted>
-          ) : null}
           {last && first && first < last ? (
             <Body>The first autumn frost is before the last spring frost, so Sowplot reads this as a southern-hemisphere season running into next year. In the northern hemisphere, swap the two dates.</Body>
           ) : null}
           {last === '02-29' || first === '02-29' ? <Muted>In years without a 29 February, 28 February is used.</Muted> : null}
-          <H2>Don&apos;t know yours?</H2>
-          <Muted>Rough examples only: real dates can be weeks different even within one zone or region, especially in hills and valleys. Check your local averages with a seed catalogue, extension service or the Met Office.</Muted>
-          <Chips>{PRESETS.map(p => <Chip key={p.id} label={p.label} on={last === p.last && first === p.first} onPress={() => { setLast(p.last); setFirst(p.first); }}
-            hint={`Last frost ${longMonthDay(p.last)}, first frost ${longMonthDay(p.first)}`} />)}</Chips>
         </>
       ) : null}
-      <Button label="Save" big onPress={save} />
+      <SwitchRow label="No frost where I garden" value={none} onChange={setNone} testID="no-frost" hint="Turns off the dated calendar" />
     </Screen>
   );
 }

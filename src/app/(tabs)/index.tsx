@@ -1,12 +1,14 @@
 // Garden: every bed as a small picture with what's in it, the way to add one, and the printable plan (Pro).
 import * as Print from 'expo-print';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BedPreview } from '@/components/bed-grid';
 import { notify } from '@/components/confirm';
 import { Seedling } from '@/components/crop-mark';
 import { gardenForFile, useFileAction } from '@/components/file-action';
+import { NextJob } from '@/components/next-up';
 import { Body, Button, Card, Muted, Screen, Title, useBigText } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { longMonthDay } from '@/lib/dates';
@@ -14,11 +16,15 @@ import { grown } from '@/lib/garden';
 import { FREE_BEDS, MAX_BEDS, sizeText } from '@/lib/model';
 import { planHtml } from '@/lib/print';
 import { isPro, NEEDS_PRO, usePro } from '@/lib/pro';
-import { canAddBed, gardenUnreadable, useData } from '@/lib/store';
+import { askOnGarden, dropMoment, writeDownAsks } from '@/lib/rate';
+import { canAddBed, gardenUnreadable, gardenWell, getData, setSetting, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
 import { AppError, errorWords } from '@/lib/error-words';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Keeps how many rating requests are used up; false when the phone refused it. Said to nobody: it is the app's own note. */
+const markAsks = (used: number) => { try { setSetting('rateAsked', used); return true; } catch { return false; } };
 
 export default function Garden() {
   const d = useData();
@@ -27,7 +33,14 @@ export default function Garden() {
   const st = useSt();
   const c = useC();
   const big = useBigText();
+  // Back here from a finished plan is a natural stop: the one place Apple's rating prompt may come up (rate.ts).
+  useFocusEffect(useCallback(() => {
+    if (gardenUnreadable() || !getData().settings.onboarded) return;
+    writeDownAsks(getData(), markAsks);
+    return askOnGarden(getData, markAsks, gardenWell);
+  }, []));
   const print = useFileAction(async signal => {
+    dropMoment();
     if (!pro) { notify('Sowplot Pro', NEEDS_PRO.print); router.push('/pro'); return; }
     try {
       const garden = await gardenForFile();
@@ -62,12 +75,14 @@ export default function Garden() {
         <Pressable onPress={() => router.push('/frost')} accessibilityRole="button" accessibilityLabel={`${frostText}. Change frost dates`} hitSlop={8}>
           <Muted style={NUM}>{frostText} ›</Muted>
         </Pressable>
-      ) : (
+      ) : !d.beds.length ? null : (
         <Card>
           <Body>Set your frost dates and Sowplot works out when to sow and plant everything in your beds.</Body>
           <Button label="Set frost dates" onPress={() => router.push('/frost')} />
         </Card>
       )}
+
+      <NextJob />
 
       {d.beds.length === 0 ? (
         <Card>

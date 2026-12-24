@@ -55,6 +55,8 @@ export const useData = (): Data => useSyncExternalStore(subscribe, () => data, (
 export const getData = (): Data => data;
 /** True while the saved garden could not be read. */
 export const gardenUnreadable = () => readFailed;
+/** True while everything saved could be read, and nothing on screen says otherwise. */
+export const gardenWell = () => !readFailed && !notice.problem;
 
 // Recheck the saved rows, independent of the dismissible launch notice.
 export function fileData() {

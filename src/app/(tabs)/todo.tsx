@@ -7,11 +7,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { attempt } from '@/components/attempt';
 import { CropChip, Seedling } from '@/components/crop-mark';
 import { Body, Button, Card, H2, Muted, Screen, Title } from '@/components/ui';
+import { useLook } from '@/components/use-look';
 import { useToday } from '@/lib/clock';
 import { short } from '@/lib/dates';
 import { type Job, plan, seasonName, stepLabel, weeks, whenWeek } from '@/lib/garden';
-import { maybeAskForRating } from '@/lib/rate';
-import { getData, tick, useData } from '@/lib/store';
+import { tick, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
 
 const stepName = (j: Job) => stepLabel(j.crop, j.step);
@@ -21,10 +21,7 @@ function JobRow({ job, done, late }: { job: Job; done: boolean; late?: boolean }
   const st = useSt();
   const c = useC();
   const today = useToday();
-  const toggle = () => {
-    const before = Object.keys(getData().done).length;
-    if (attempt(() => tick([job.key], !done, today)) && !done) void maybeAskForRating(before, before + 1);
-  };
+  const toggle = () => { attempt(() => tick([job.key], !done, today)); };
   const warn = job.frostLate ? ' · after your first frost' : '';
   const label = `${stepName(job)}: ${job.crop.name}${plants(job)}, ${short(job.date, true)}${warn}`;
   return (
@@ -49,6 +46,7 @@ export default function Todo() {
   const st = useSt();
   const p = plan(d, today);
   const [showDone, setShowDone] = useState(false);
+  useLook();
 
   if (p.kind === 'noFrost') {
     return (
@@ -88,11 +86,7 @@ export default function Todo() {
 
   const w = weeks(p.jobs, d.done, today);
   const allDone = p.jobs.length > 0 && !w.late.length && w.weeks.every(x => x.jobs.every(j => d.done[j.key]));
-  const tickWeek = (jobs: Job[]) => {
-    const before = Object.keys(getData().done).length;
-    const open = jobs.filter(j => !d.done[j.key]).map(j => j.key);
-    if (attempt(() => tick(open, true, today))) void maybeAskForRating(before, before + open.length);
-  };
+  const tickWeek = (jobs: Job[]) => { attempt(() => tick(jobs.filter(j => !d.done[j.key]).map(j => j.key), true, today)); };
   return (
     <Screen>
       <Title>To do</Title>

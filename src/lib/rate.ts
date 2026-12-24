@@ -10,7 +10,7 @@
 import { AppState } from 'react-native';
 import * as StoreReview from 'expo-store-review';
 
-import { plan } from './garden';
+import { plan, weeks } from './garden';
 import { asksUsed, type Data } from './model';
 import { readyPlanOf } from './ready-plans';
 
@@ -54,7 +54,7 @@ export function goodPlan(d: Data, todayIso: string, bedId?: string): boolean {
   const p = plan(bedId ? { ...d, beds: planned } : d, todayIso);
   if (p.kind === 'noFrost') return !!bedId; // no dates to wait for: the plan itself is the whole of it
   if (p.kind !== 'jobs' || p.undated.length || p.jobs.some(j => j.frostLate)) return false;
-  return !!bedId || !p.jobs.some(j => !d.done[j.key] && j.date < todayIso);
+  return !!bedId || !weeks(p.jobs, d.done, todayIso).late.length;
 }
 
 /** Call when a page showing a plan is left: `ms` is how long it was open, `good` what goodPlan() says of it now. */

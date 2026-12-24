@@ -20,7 +20,7 @@ export default function Privacy() {
       <Body>Sowplot Pro is bought through Apple. Apple handles the payment; Sowplot only learns whether this Apple account owns Pro, and remembers that in the phone&apos;s keychain and in a small file in Sowplot&apos;s own storage, so Pro works offline. To check, the app asks Apple&apos;s store whether this account owns Pro, and for its price, when it starts and when you come back to it. Nothing about your garden goes with that check.</Body>
 
       <H2>Ratings</H2>
-      <Body>Now and then, after you have ticked off some jobs, Sowplot may ask Apple to show its standard rating prompt. Apple handles any rating you give; Sowplot learns nothing about it.</Body>
+      <Body>Now and then, after you have looked at a finished bed plan, Sowplot may ask Apple to show its standard rating prompt, and keeps a note on this phone that it asked. Apple handles any rating you give; Sowplot learns nothing about it.</Body>
 
       <H2>Permissions</H2>
       <Body>Sowplot asks for no permissions: no location, no photos, no notifications. Restoring uses the phone&apos;s own file picker, which shows Sowplot only the file you choose.</Body>
@@ -28,7 +28,7 @@ export default function Privacy() {
       <H2>Deleting your data</H2>
       <Body>Deleting a bed deletes what was planted in it. Deleting the app removes your garden and settings from this phone, except a small note in the phone&apos;s keychain saying whether this phone has Pro, which can stay until the phone is reset. Files you shared elsewhere, and your phone&apos;s own backups, are not touched.</Body>
 
-      <Muted>Last updated 28 November 2026.</Muted>
+      <Muted>Last updated 24 December 2026.</Muted>
     </Screen>
   );
 }

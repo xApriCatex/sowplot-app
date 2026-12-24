@@ -6,6 +6,7 @@ import { AccessibilityInfo, View } from 'react-native';
 import { notify } from '@/components/confirm';
 import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { buy, FREE_FOREVER, loadPrice, PRO_FEATURES, restore, usePro } from '@/lib/pro';
+import { dropMoment } from '@/lib/rate';
 
 export default function Pro() {
   const p = usePro();
@@ -13,6 +14,7 @@ export default function Pro() {
   useEffect(() => { if (p.error) AccessibilityInfo.announceForAccessibility(p.error); }, [p.error]);
   // The price is asked for again every time this screen opens: one that failed at launch, or one Apple has changed.
   useEffect(() => { void loadPrice(); }, []);
+  useEffect(() => { dropMoment(); }, []); // nobody is asked for a rating on the way out of a price
 
   const onRestore = async () => {
     const r = await restore();
