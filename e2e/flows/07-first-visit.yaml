@@ -1,0 +1,90 @@
+# One whole first visit to 1.2.0 on an app with nothing in it, as someone in a hurry makes it: a bed, filled with a ready
+# plan in one tap, its dates from the region, every date on the To do list, and back on the Garden page.
+# That last step is the one moment Apple's rating prompt is asked for (a finished plan, looked at for over four seconds).
+# run.sh then checks the bed, its 16 squares, the frost dates and that the app noted exactly one ask. iOS decides itself
+# whether it shows the prompt, so the prompt is closed if it came and never required.
+appId: app.sowplot
+name: First visit, a ready plan with its dates
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: "Plan your raised beds, square by square"
+    timeout: 120000
+- tapOn: "Get started"
+- extendedWaitUntil:
+    visible: "Your first bed"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Make a 4 × 4 bed"
+# The bed itself, straight away: no form in between.
+- extendedWaitUntil:
+    visible: ".*0 of 16 squares planted"
+    timeout: 15000
+- assertVisible: "Or start with a ready plan"
+- takeScreenshot: 10-new-bed
+- scrollUntilVisible:
+    element:
+      id: "ready-mixed"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    id: "ready-mixed"
+- extendedWaitUntil:
+    visible: ".*16 of 16 squares planted"
+    timeout: 15000
+- takeScreenshot: 11-ready-plan
+- scrollUntilVisible:
+    element: "Get my dates"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Get my dates"
+- extendedWaitUntil:
+    visible: "Where do you garden\\?"
+    timeout: 15000
+- tapOn: "UK, south"
+- extendedWaitUntil:
+    visible: "This season: last frost.*"
+    timeout: 10000
+- takeScreenshot: 12-where-you-garden
+- tapOn: "Save"
+- scrollUntilVisible:
+    element: "See every date"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- assertVisible: "This bed is planned"
+- takeScreenshot: 13-bed-with-dates
+- tapOn: "See every date"
+# The tabs under the bed page, with To do in front: its own first line, which no other page has.
+- extendedWaitUntil:
+    visible: "Season 20.*"
+    timeout: 15000
+- takeScreenshot: 14-every-date
+# Six seconds of looking. Nothing may be asked here, while the list is being read.
+- extendedWaitUntil:
+    visible: "Not Now"
+    timeout: 6000
+    optional: true
+- assertNotVisible: "Not Now"
+- tapOn: "Garden"
+# The Garden page settles for a second and a half before the ask.
+- extendedWaitUntil:
+    visible: "Not Now"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - takeScreenshot: 15b-rating-prompt
+      - tapOn: "Not Now"
+- extendedWaitUntil:
+    visible:
+      id: "next-job"
+    timeout: 20000
+- assertVisible: "Bed 1.*"
+- takeScreenshot: 15-garden-next
