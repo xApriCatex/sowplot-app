@@ -41,8 +41,9 @@ frost date. Works offline, no account, one payment instead of a subscription.
 - **Bed**: the grid. Tap an empty square to pick a crop (searchable, with "also fill the other empty squares"); tap a
   planted one for its square page (crop, count, variety, change, clear). Rename, resize, delete. An empty bed offers
   three ready plans (A bit of everything, Salad bed, Summer bed) at its own size, tall crops along one edge; they can
-  be swapped or taken out until a square is changed by hand. A planted bed shows its next three jobs, or asks where
-  you garden.
+  be swapped or taken out until a square is changed by hand. The bed itself notes which plan filled it, and the note goes
+  at the first change by hand: the same squares planted by hand are the gardener's. A planted bed shows its next three
+  jobs, asks where you garden, or names the frost date its crops still need, with the way to set it.
 - **To do** (tab): this season's jobs from your frost date, grouped by week: start indoors, plant out, sow, first
   harvest. Overdue ones on top. Tick one, or tick all in a week. Without a frost date it says how to set one.
 - **Crops** (tab): the crop list with search; each crop's page has spacing, frost hardiness, timing and, with a
@@ -54,9 +55,10 @@ frost date. Works offline, no account, one payment instead of a subscription.
 ## The rating request
 
 Apple's own prompt, on the Garden page, after looking for four seconds or more at a planned bed (half its squares or more)
-with its dates; once more after twenty ticked jobs. A ready plan nobody has touched counts only once its dates were looked
-through on the To do list. The moment is kept in memory only and lapses when the app or the page is left, after two
-minutes, and at any message, question or price page. `src/lib/rate.ts` holds the rules.
+with its dates and no job overdue; once more after twenty ticked jobs. A ready plan nobody has touched counts only once its
+dates were looked through on the To do list. The four seconds run from when the plan is a finished one, and start again when
+it was not. A message, question or price page ends the look and the moment; the moment also lapses when the app or the page
+is left, and after two minutes. It is kept in memory only. `src/lib/rate.ts` holds the rules.
 
 ## Rules for the numbers
 

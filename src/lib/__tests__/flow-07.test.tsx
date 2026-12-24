@@ -7,7 +7,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Pressable, Text } from 'react-native';
 
 import * as fakeRouter from '../../../test-support/fake-router';
@@ -46,7 +46,7 @@ let move: (f: (s: At[]) => At[]) => void = () => undefined;
 
 function App() {
   const [stack, setStack] = useState<At[]>([{ path: store.getData().settings.onboarded ? '/' : '/welcome' }]);
-  move = setStack;
+  useEffect(() => { move = setStack; }, []);
   const top = stack[stack.length - 1];
   const Top = SCREENS[top.path];
   return (

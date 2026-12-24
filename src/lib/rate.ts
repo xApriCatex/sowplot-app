@@ -44,19 +44,19 @@ function count(l: Look): void {
 
 function forget(): void { looked = null; turn++; }
 
-/** Call when something went wrong or was refused, a message opened, or the app was left: nothing is asked until a finished
- *  plan has been looked at again, from the start, on a page opened after this. */
+/** Call when something went wrong or was refused, or a message opened: nothing is asked until a finished plan has been
+ *  looked at again, from the start, on a page opened after this. */
 export function dropMoment(): void {
   forget();
   looks.forEach(l => { l.over = true; l.since = null; });
 }
 
-/** From launch: leaving the app ends the moment; coming back to a page with a plan on it is a new look, so time away never
- *  counts. Returns the way to stop watching. */
+/** From launch: leaving the app ends the moment, and back on a page with a plan the time counts from nothing again, so time
+ *  away is never looking. Returns the way to stop watching. */
 export function watchLeaving(): () => void {
   const sub = AppState.addEventListener('change', s => {
-    if (s !== 'active') dropMoment();
-    else looks.forEach(l => { l.over = false; l.since = null; count(l); });
+    if (s !== 'active') forget();
+    else looks.forEach(l => { l.since = null; count(l); });
   });
   return () => sub.remove();
 }

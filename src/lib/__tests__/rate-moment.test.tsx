@@ -22,7 +22,7 @@ jest.mock('expo-store-review', () => ({ isAvailableAsync: async () => true, requ
 jest.mock('../db', () => {
   const write = () => { if (mockDb.full) throw new Error('database or disk is full'); };
   const M = jest.requireActual('../model');
-  return { loadAll: () => M.blank(), loadProblem: () => mockDb.unreadable, put: write, del: write, replaceAll: write, batch: (f: () => void) => { write(); f(); } };
+  return { loadAll: () => M.blank(), loadProblem: () => mockDb?.unreadable ?? 0, put: write, del: write, replaceAll: write, batch: (f: () => void) => { write(); f(); } };
 });
 jest.mock('expo-router', () => jest.requireActual('../../../test-support/fake-router'));
 jest.mock('../share', () => ({ sweepShares: () => undefined }));
@@ -238,6 +238,25 @@ describe('(a) gone before the prompt came: dropped, never kept for later', () =>
     await look('crops', 500);
     expect(mockAsked.n).toBe(0);
   });
+  test('time away from the app is not time spent looking: back on the page, it counts from nothing', async () => {
+    await open(garden(8));
+    await go('bed');
+    await later(3000);
+    await app('inactive');
+    await later(10_000);
+    await app('active');
+    await later(3000);
+    await go('garden');
+    await later(10_000);
+    expect(mockAsked.n).toBe(0);
+    await go('bed');
+    await app('inactive');
+    await app('active');
+    await later(4500);
+    await go('garden');
+    await later(3000);
+    expect(mockAsked.n).toBe(1);
+  });
   test('the root of the app watches for that from launch', async () => {
     stop();
     expect(toApp).toHaveLength(0);
@@ -389,6 +408,9 @@ describe('(c) not while something needs attention, and not after something faile
     await fireEvent.press(screen.getByTestId('job-2027:kale:indoor'));
     mockDb.full = false;
     await fireEvent.press(screen.getByTestId('job-2027:kale:indoor'));
+    await later(60_000);
+    await app('background');
+    await app('active'); // nor does leaving the app and coming back to it make it a new visit
     await later(60_000);
     await go('garden');
     await later(10_000);
