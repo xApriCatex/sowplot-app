@@ -167,6 +167,18 @@ export function weeks(jobs: readonly Job[], done: Record<string, string>, todayI
   return { late, weeks: [...by.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([start, js]) => ({ start, jobs: js })), doneEarlier };
 }
 
+/** The first `n` jobs still open from this week on, and how many from earlier weeks are still open. */
+export function nextJobs(jobs: readonly Job[], done: Record<string, string>, todayIso: string, n: number): { next: Job[]; late: number } {
+  const w = weeks(jobs, done, todayIso);
+  return { next: w.weeks.flatMap(x => x.jobs).filter(j => !done[j.key]).slice(0, n), late: w.late.length };
+}
+
+/** The crops already in the beds, for planting more of them: this bed's first, the latest planted first. */
+export function usedCrops(d: Pick<Data, 'plantings' | 'own'>, bedId: string, n: number): Crop[] {
+  const sorted = [...d.plantings].sort((a, b) => Number(b.bedId === bedId) - Number(a.bedId === bedId) || b.updatedAt - a.updatedAt || b.cell - a.cell);
+  return [...new Set(sorted.map(p => p.crop))].flatMap(id => cropOf(id, d.own) ?? []).slice(0, n);
+}
+
 /** "this week", "next week", "in 3 weeks", "2 weeks ago". */
 export function whenWeek(start: string, todayIso: string): string {
   const n = Math.round(daysBetween(weekStart(todayIso), start) / 7);

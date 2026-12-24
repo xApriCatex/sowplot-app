@@ -5,8 +5,9 @@ import { useSyncExternalStore } from 'react';
 import { type Crop, fold } from './crops';
 import * as db from './db';
 import { cropOf, resized } from './garden';
+import { READY_PLANS, readyPlanOf, readySquares } from './ready-plans';
 import {
-  type Bed, blank, type Data, FREE_BEDS, isOwnCrop, MAX_BEDS, NAME_MAX, newId, okSide, OWN_MAX, type Planting, type Settings, VARIETY_MAX,
+  asksUsed, type Bed, blank, type Data, FREE_BEDS, isOwnCrop, MAX_BEDS, NAME_MAX, newId, okSide, OWN_MAX, type Planting, type Settings, VARIETY_MAX,
 } from './model';
 import { isPro, NEEDS_PRO } from './pro';
 import { AppError } from './error-words';
@@ -136,6 +137,26 @@ export function plant(bedId: string, cells: readonly number[], crop: string) {
   commit({ plantings: [...data.plantings.filter(p => !ids.has(p.id)), ...put] });
 }
 
+/** Fills a bed with a ready-made plan, every square in one step, or empties it again (null). Only an empty bed, or one
+ *  still exactly as a ready-made plan left it, is touched: nothing the gardener chose is ever replaced. */
+export function setReadyPlan(bedId: string, planId: string | null) {
+  const b = data.beds.find(x => x.id === bedId);
+  if (!b) throw new AppError('That bed has been deleted.');
+  const old = data.plantings.filter(p => p.bedId === bedId);
+  const now = old.length ? readyPlanOf(b, old) : null;
+  if (old.length && !now) throw new AppError('This bed has been changed since. Nothing was replaced.');
+  if ((now?.id ?? null) === planId) return;
+  const next = READY_PLANS.find(r => r.id === planId);
+  if (planId !== null && !next) throw new AppError('That plan is not in this version of Sowplot.');
+  const at = Date.now();
+  const put: Planting[] = next ? readySquares(next, b).map((crop, cell) => ({ id: newId(), bedId, cell, crop, variety: '', updatedAt: at })) : [];
+  store(() => db.batch(() => {
+    db.del('planting', old.map(p => p.id));
+    put.forEach(p => db.put('planting', p.id, p));
+  }));
+  commit({ plantings: [...data.plantings.filter(p => p.bedId !== bedId), ...put] });
+}
+
 export function clearSquares(bedId: string, cells: readonly number[]) {
   const set = new Set(cells);
   const gone = data.plantings.filter(p => p.bedId === bedId && set.has(p.cell));
@@ -207,7 +228,9 @@ export function setFrost(next: Pick<Settings, 'lastFrost' | 'firstFrost' | 'noFr
 }
 
 /** Restoring a backup, or deleting everything: the whole garden replaced in one step. */
-export function replaceGarden(next: Data) {
+export function replaceGarden(from: Data) {
+  // A rating asked for on this phone stays asked for, whatever the file says: the count only grows (40j).
+  const next = { ...from, settings: { ...from.settings, rateAsked: Math.max(asksUsed(data), asksUsed(from)) } };
   store(() => db.replaceAll(next));
   commit(next);
 }

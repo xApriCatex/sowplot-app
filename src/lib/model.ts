@@ -15,6 +15,8 @@ export type Settings = {
   noFrost: boolean;
   units: Units;
   onboarded: boolean;
+  /** How many of Sowplot's rating requests are used up (rate.ts). Not there until it is first written (from 1.2.0). */
+  rateAsked?: number;
 };
 /** A ticked job: its key (season:crop:step) and the day it was ticked. */
 export type Data = { beds: Bed[]; plantings: Planting[]; done: Record<string, string>; own: Crop[]; settings: Settings };
@@ -92,8 +94,15 @@ export function cleanSettings(raw: Record<string, unknown>): Settings {
   if (typeof raw.noFrost === 'boolean') s.noFrost = raw.noFrost;
   if (raw.units === 'ft' || raw.units === 'cm') s.units = raw.units;
   if (typeof raw.onboarded === 'boolean') s.onboarded = raw.onboarded;
+  if (int(raw.rateAsked, 0, 99)) s.rateAsked = raw.rateAsked;
   return s;
 }
+
+/** Up to 1.1.1 nothing was stored about asking for a rating, and the request came at these many ticked jobs. */
+const OLD_ASK_AT = [3, 20];
+/** How many rating requests this garden has used up; for one last opened by 1.1.1, worked out from its ticks. */
+export const asksUsed = (d: Pick<Data, 'done' | 'settings'>): number =>
+  d.settings.rateAsked ?? OLD_ASK_AT.filter(n => Object.keys(d.done).length >= n).length;
 
 type Raw = { beds?: unknown[]; plantings?: unknown[]; done?: unknown; own?: unknown[]; settings?: Record<string, unknown> };
 
