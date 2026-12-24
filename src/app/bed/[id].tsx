@@ -10,7 +10,7 @@ import { BedGrid } from '@/components/bed-grid';
 import { confirm } from '@/components/confirm';
 import { CropChip } from '@/components/crop-mark';
 import { BedPlan } from '@/components/next-up';
-import { ReadyPlans } from '@/components/ready-plans';
+import { ReadyPlans, TallNote } from '@/components/ready-plans';
 import { Body, Button, H2, Muted, Screen } from '@/components/ui';
 import { useLook } from '@/components/use-look';
 import { spacing } from '@/lib/crops';
@@ -94,6 +94,7 @@ export default function BedScreen() {
           {full ? null : <Muted>Tap a square to plant it.</Muted>}
           <ReadyPlans bed={bed} />
           {full ? <BedPlan bed={bed} /> : null}
+          <TallNote bed={bed} />
           <View style={{ gap: 6 }}>
             <Button label="Select squares" kind="quiet" onPress={() => startPicking()} hint="Plant or clear several squares at once" />
             <Muted>For planting or clearing a row or a block in one go.</Muted>

@@ -6,7 +6,7 @@ import { attempt } from '@/components/attempt';
 import { BedPreview } from '@/components/bed-grid';
 import { Chip, Chips, H2, Muted } from '@/components/ui';
 import type { Bed, Planting } from '@/lib/model';
-import { READY_PLANS, type ReadyPlan, readyPlanOf, readySquares, readyWords } from '@/lib/ready-plans';
+import { READY_FROM, READY_PLANS, type ReadyPlan, readyPlanOf, readySquares, readyWords } from '@/lib/ready-plans';
 import { setReadyPlan, useData } from '@/lib/store';
 import { F, themed, useC } from '@/theme';
 
@@ -19,19 +19,18 @@ export function ReadyPlans({ bed }: { bed: Bed }) {
   const c = useC();
   const empty = !d.plantings.some(p => p.bedId === bed.id);
   const now = empty ? null : readyPlanOf(bed, d.plantings);
-  if (!empty && !now) return null;
+  if ((!empty && !now) || bed.cols * bed.rows < READY_FROM) return null;
   const choose = (id: string | null, said: string) => {
     if (attempt(() => setReadyPlan(bed.id, id), "Couldn't change the plan")) AccessibilityInfo.announceForAccessibility(said);
   };
   if (now) {
     return (
-      <View style={{ gap: 8 }}>
-        <Muted>A ready plan, yours to change.{now.tall ? ' The tallest plants are along the top edge: turn that edge away from the midday sun, so they shade nothing.' : ''}</Muted>
-        <Chips>
-          {READY_PLANS.map(r => <Chip key={r.id} label={r.name} on={r.id === now.id} onPress={() => choose(r.id, `Filled with ${r.name}`)} />)}
-          <Chip label="Empty the bed" on={false} onPress={() => choose(null, 'The bed is empty')} />
-        </Chips>
-      </View>
+      <Chips>
+        {READY_PLANS.map(r => <Chip key={r.id} label={r.name} on={r.id === now.id} onPress={() => choose(r.id, `Filled with ${r.name}`)} />)}
+        <Pressable onPress={() => choose(null, 'The bed is empty')} accessibilityRole="button" accessibilityLabel="Empty the bed" style={({ pressed }) => [st.empty, pressed && { opacity: 0.7 }]}>
+          <Text style={st.link}>Empty the bed</Text>
+        </Pressable>
+      </Chips>
     );
   }
   return (
@@ -55,10 +54,19 @@ export function ReadyPlans({ bed }: { bed: Bed }) {
   );
 }
 
+/** Under a ready plan with tall plants in it: which way to turn the bed. */
+export function TallNote({ bed }: { bed: Bed }) {
+  const d = useData();
+  return readyPlanOf(bed, d.plantings)?.tall
+    ? <Muted>The tallest plants are along the top edge. Turn that edge away from the midday sun, so they don&apos;t shade the rest.</Muted> : null;
+}
+
 const useSt = themed(c => StyleSheet.create({
   group: { backgroundColor: c.card, borderRadius: 16, borderWidth: 1, borderColor: c.line, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingVertical: 12, minHeight: 56,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   name: { fontFamily: F.sans, fontSize: 17, lineHeight: 23, fontWeight: '600', color: c.text },
+  empty: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
+  link: { fontFamily: F.sans, fontSize: 15, lineHeight: 20, fontWeight: '600', color: c.link },
   sub: { fontFamily: F.sans, fontSize: 15, lineHeight: 20, color: c.muted },
 }));
