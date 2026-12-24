@@ -282,6 +282,19 @@ describe('the note of rating requests used up', () => {
     for (const broken of [-1, 1.5, 'x', 1e9]) expect(checkData({ settings: { rateAsked: broken, units: 'cm' } })).toMatchObject({ bad: 0, data: { settings: { units: 'cm' } } });
     expect(checkData({ settings: { rateAsked: 1.5 } }).data.settings.rateAsked).toBeUndefined();
   });
+  test.each([[0, 0], [4, 1]])('from a garden 1.1.1 left with %i ticks, the first tick here saves that %i were used up', (n, asks) => {
+    const { readBackup } = jest.requireActual<typeof import('../backup')>('../backup');
+    const was = readBackup(readFileSync(join(__dirname, 'fixtures/v1.1.1/backup.json'), 'utf8')).next;
+    let s = open();
+    s.replaceGarden({ ...was, done: ticks(n) });
+    const raw = fake().raw('sowplot.db');
+    raw.exec("DELETE FROM item WHERE kind = 'setting' AND id = 'rateAsked'"); // 1.1.1 kept no such note
+    raw.close();
+    s = open();
+    expect(s.getData().settings.rateAsked).toBeUndefined();
+    s.tick(['2027:tomato:indoor', '2027:basil:indoor', '2027:marigold:indoor'], true, '2027-03-15');
+    expect(open().getData().settings.rateAsked).toBe(asks);
+  });
   test('40j: a restore never forgets a request, whether the file or the phone holds the higher count', () => {
     const { makeBackup, readBackup } = require('../backup') as typeof import('../backup');
     let s = open();
