@@ -120,10 +120,10 @@ async function run(steps: Step[], shots: string[]): Promise<void> {
   }
 }
 
-/** run.sh's checks of the app's database after flow 07: what each is called, what it needs and what the database says. */
-function databaseChecks(): [string, string, string][] {
+/** run.sh's checks of the app's database after a flow: what each is called, what it needs and what the database says. */
+function databaseChecks(flow: '03' | '07' = '07'): [string, string, string][] {
   const sh = readFileSync(join(E2E, 'run.sh'), 'utf8').replace(/\r\n/g, '\n');
-  const part = /\n {4}07-\*\)\n([\s\S]*?);;/.exec(sh)![1];
+  const part = new RegExp(`\\n {4}${flow}-\\*\\)\\n([\\s\\S]*?);;`).exec(sh)![1];
   const word = String.raw`("(?:[^"\\]|\\.)*"|'[^']*')`;
   const plain = (w: string) => (w[0] === "'" ? w.slice(1, -1) : w.slice(1, -1).replace(/\\([$"\\])/g, '$1'));
   const d = db();
@@ -135,7 +135,8 @@ function databaseChecks(): [string, string, string][] {
   } finally { d.close(); }
 }
 
-const steps = (require('js-yaml').loadAll(readFileSync(join(E2E, 'flows/07-first-visit.yaml'), 'utf8')) as Step[][])[1];
+const stepsOf = (file: string) => (require('js-yaml').loadAll(readFileSync(join(E2E, 'flows', file), 'utf8')) as Step[][])[1];
+const steps = stepsOf('07-first-visit.yaml');
 
 /** The whole flow on this day, on an app with nothing in it, and run.sh's checks after it. */
 async function visit(day: Date) {
@@ -166,6 +167,23 @@ afterEach(() => { jest.useRealTimers(); });
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 15, 10, 0));
 test.each(MONTHS.map(d => [d.toLocaleString('en', { month: 'long' }), d] as const))('in %s the robot\'s first visit ends as it expects, with one request for a rating', async (_, day) => {
   await visit(day);
+});
+
+// Flow 03 meets the garden flows 01 and 02 leave. From 8 March to 25 October the tomato's sowing week is past, and the
+// ticked job folds away: until 2026-12-24 the flow expected it to stay put, and would have stopped every run and build.
+test.each([...MONTHS, new Date(2027, 2, 7, 10, 0), new Date(2027, 2, 8, 10, 0), new Date(2027, 9, 25, 10, 0), new Date(2027, 9, 26, 10, 0)]
+  .map(d => [d.toDateString(), d] as const))('flow 03 finds the tomato\'s job, ticks it and finds it again on %s', async (_, day) => {
+  jest.useFakeTimers({ now: day, doNotFake: ['nextTick', 'setImmediate'] });
+  store.replaceGarden({ ...blank(), settings: { ...blank().settings, onboarded: true, lastFrost: '04-20', firstFrost: '10-25' } });
+  const b = store.addBed(4, 4);
+  store.plant(b.id, [0], 'tomato');
+  store.plant(b.id, [1], 'carrot');
+  const shots: string[] = [];
+  await run(stepsOf('03-todo.yaml'), shots);
+  expect(shots).toEqual(['05-todo']);
+  const checks = databaseChecks('03');
+  expect(checks.length).toBe(1);
+  for (const [what, need, got] of checks) expect([what, got]).toEqual([what, need]);
 });
 
 test('and where iOS shows no window of its own', async () => {

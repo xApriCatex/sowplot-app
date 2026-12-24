@@ -7,7 +7,7 @@ import { CropChip } from '@/components/crop-mark';
 import { Body, Button, Card, H2, Muted } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { short, weekStart } from '@/lib/dates';
-import { grown, type Job, nextJobs, plan, stepLabel, waitsFor, whenWeek } from '@/lib/garden';
+import { FROST_NAME, grown, type Job, nextJobs, plan, stepLabel, waiting, whenWeek } from '@/lib/garden';
 import type { Bed } from '@/lib/model';
 import { useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
@@ -16,8 +16,6 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const jobText = (j: Job) => `${stepLabel(j.crop, j.step)}: ${j.crop.name}`;
 const dateText = (j: Job, today: string) =>
   `About ${short(j.date, j.date.slice(0, 4) !== today.slice(0, 4))} · ${whenWeek(weekStart(j.date), today).toLowerCase()}`;
-
-const FROST = { last: 'last spring frost', first: 'first autumn frost' } as const;
 
 /** Under a bed with something planted: that it is finished, its next three jobs, or the way to its dates. */
 export function BedPlan({ bed }: { bed: Bed }) {
@@ -55,10 +53,9 @@ export function BedPlan({ bed }: { bed: Bed }) {
         </View>
       ))}
       {late ? <Muted>{late === 1 ? 'The date of 1 earlier job has' : `The dates of ${late} earlier jobs have`} already passed. To do lists {late === 1 ? 'it' : 'them'} first.</Muted> : null}
-      {(['last', 'first'] as const).map(which => {
-        const wait = undated.filter(c => waitsFor(c, d.settings) === which);
-        return wait.length ? <Muted key={which}>{wait.map(c => c.name).join(', ')} {wait.length === 1 ? 'is' : 'are'} counted from your {FROST[which]}, which isn&apos;t set.</Muted> : null;
-      })}
+      {waiting(undated, d.settings).map(({ which, crops }) => (
+        <Muted key={which}>{crops.map(c => c.name).join(', ')} {crops.length === 1 ? 'is' : 'are'} counted from your {FROST_NAME[which]}, which isn&apos;t set.</Muted>
+      ))}
       {/* dismissTo: back to the tabs under this page, never a second copy of them on top. */}
       {dated ? <Button label="See every date" kind={full ? 'primary' : 'quiet'} onPress={() => router.dismissTo('/todo')} hint="Opens the To do list" /> : null}
       {undated.length ? <Button label="Set frost dates" kind={dated ? 'quiet' : 'primary'} onPress={() => router.push('/frost')} /> : null}

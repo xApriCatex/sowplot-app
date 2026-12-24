@@ -10,7 +10,7 @@ import { Body, Button, Card, H2, Muted, Screen, Title } from '@/components/ui';
 import { useLook } from '@/components/use-look';
 import { useToday } from '@/lib/clock';
 import { short } from '@/lib/dates';
-import { type Job, plan, seasonName, stepLabel, weeks, whenWeek } from '@/lib/garden';
+import { FROST_NAME, type Job, plan, seasonName, stepLabel, waiting, weeks, whenWeek } from '@/lib/garden';
 import { tick, useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
 
@@ -94,7 +94,9 @@ export default function Todo() {
 
       {p.undated.length ? (
         <Card>
-          <Body>{p.undated.map(c => c.name).join(', ')} {p.undated.length === 1 ? 'is' : 'are'} counted from your first autumn frost, which isn&apos;t set.</Body>
+          {waiting(p.undated, d.settings).map(({ which, crops }) => (
+            <Body key={which}>{crops.map(c => c.name).join(', ')} {crops.length === 1 ? 'is' : 'are'} counted from your {FROST_NAME[which]}, which isn&apos;t set.</Body>
+          ))}
           <Button label="Set frost dates" kind="quiet" onPress={() => router.push('/frost')} />
         </Card>
       ) : null}

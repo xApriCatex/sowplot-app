@@ -1,6 +1,6 @@
 // The printable plan (Pro): every bed drawn as a grid with what is in each square, then this season's dates.
 // Plain HTML for the phone's own print sheet (which can also save a PDF). Nothing is sent anywhere.
-import { cropOf, grown, perSquareShort, seasonJobs, seasonName, squaresOf, stepLabel } from './garden';
+import { cropOf, FROST_NAME, grown, perSquareShort, seasonJobs, seasonName, squaresOf, stepLabel, waiting } from './garden';
 import { longMonthDay, seasonOf, short } from './dates';
 import { type Data, sizeText } from './model';
 
@@ -30,12 +30,12 @@ export function planHtml(d: Data, todayIso: string): string {
   else {
     const season = seasonOf(todayIso, s.lastFrost, s.firstFrost);
     const all = grown(d).map(g => ({ g, r: seasonJobs(g.crop, todayIso, s) }));
-    const undated = all.filter(x => x.r.undated).map(x => esc(x.g.crop.name));
+    const undated = all.filter(x => x.r.undated).map(x => x.g.crop);
     const lines = all.flatMap(({ g, r }) => r.jobs.map(x => ({ date: x.date, text: `${stepLabel(g.crop, x.step)}: ${esc(g.crop.name)}${x.frostLate ? ' (after your first frost: it may not ripen)' : ''}` })))
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     dates = `<h2>Season ${seasonName(season, s)}</h2><p>Last spring frost ${s.lastFrost ? longMonthDay(s.lastFrost) : 'not set'}, first autumn frost ${s.firstFrost ? longMonthDay(s.firstFrost) : 'not set'}. Dates are about: the weather decides.</p>`
       + (lines.length ? `<table class="dates">${lines.map(l => `<tr><td>${short(l.date, true)}</td><td>${l.text}</td></tr>`).join('')}</table>` : '')
-      + (undated.length ? `<p>${undated.join(', ')}: counted from the first autumn frost, which isn't set.</p>` : '')
+      + waiting(undated, s).map(({ which, crops }) => `<p>${crops.map(c => esc(c.name)).join(', ')}: counted from the ${FROST_NAME[which]}, which isn't set.</p>`).join('')
       + (!lines.length && !undated.length ? '<p>Nothing planted yet.</p>' : '');
   }
 

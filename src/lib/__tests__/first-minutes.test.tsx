@@ -6,13 +6,16 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import * as fakeRouter from '../../../test-support/fake-router';
 import Garden from '../../app/(tabs)/index';
+import Todo from '../../app/(tabs)/todo';
 import BedScreen from '../../app/bed/[id]';
+import CropScreen from '../../app/crop/[id]';
 import Frost from '../../app/frost';
 import Pick from '../../app/pick';
 import Welcome from '../../app/welcome';
 import { short } from '../dates';
 import { PRESETS } from '../frost';
 import { blank } from '../model';
+import { planHtml } from '../print';
 import * as store from '../store';
 
 jest.setTimeout(20_000); // the first test draws a whole screen for the first time: over 5 s on a busy PC
@@ -154,6 +157,24 @@ describe('the first bed', () => {
     await tap('See every date');
     expect(went()).toEqual([['dismissTo', '/todo']]); // push or navigate would lay a second set of tabs over this one
   });
+  test.each([['last spring frost', { lastFrost: null, firstFrost: '10-20', noFrost: false }, 'tomato', 'Tomato', /autumn frost, which/],
+    ['first autumn frost', { lastFrost: '04-15', firstFrost: null, noFrost: false }, 'garlic', 'Garlic', /spring frost, which/]] as const)(
+    'the To do list, the crop page and the printed plan name the missing %s too', async (name, frost, crop, Crop, wrong) => {
+      store.setFrost(frost);
+      const b = store.addBed(4, 4);
+      store.plant(b.id, [0], crop);
+      const { unmount } = await render(<Page on><Todo /></Page>);
+      expect(screen.getByText(`${Crop} is counted from your ${name}, which isn't set.`)).toBeTruthy();
+      expect(screen.queryByText(wrong)).toBeNull();
+      await unmount();
+      await render(<Page on params={{ id: crop }}><CropScreen /></Page>);
+      expect(screen.getByText(`Some dates count from the ${name}, which isn't set.`)).toBeTruthy();
+      expect(screen.queryByText(wrong)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Set frost dates' })).toBeTruthy();
+      const html = planHtml(store.getData(), '2026-12-24');
+      expect(html).toContain(`<p>${Crop}: counted from the ${name}, which isn't set.</p>`);
+      expect(html).not.toMatch(wrong);
+    });
   test('a missing frost date is named as the crops need it, with the way to set it, also when nothing could be dated', async () => {
     const b = await open();
     const says = (words: RegExp) => screen.queryAllByText(words).length;

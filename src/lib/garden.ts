@@ -124,6 +124,11 @@ export function cropDates(crop: Crop, season: number, s: Pick<Settings, 'lastFro
 export function waitsFor(crop: Pick<Crop, 'timings'>, s: Pick<Settings, 'lastFrost' | 'firstFrost'>): 'last' | 'first' | null {
   return crop.timings.find(t => !(t.from === 'last' ? s.lastFrost : s.firstFrost))?.from ?? null;
 }
+export const FROST_NAME = { last: 'last spring frost', first: 'first autumn frost' } as const;
+/** Crops without dates, by the frost date they wait for: the bed, the To do list and the printed plan all name the right one. */
+export function waiting(undated: readonly Crop[], s: Pick<Settings, 'lastFrost' | 'firstFrost'>): { which: 'last' | 'first'; crops: Crop[] }[] {
+  return (['last', 'first'] as const).map(which => ({ which, crops: undated.filter(c => waitsFor(c, s) === which) })).filter(x => x.crops.length);
+}
 
 export type Plan =
   | { kind: 'noFrost' }

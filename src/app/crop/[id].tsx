@@ -9,7 +9,7 @@ import { Body, Button, Card, H2, Muted, Screen } from '@/components/ui';
 import { HARDINESS, STEP_NAMES, spacing } from '@/lib/crops';
 import { useToday } from '@/lib/clock';
 import { short } from '@/lib/dates';
-import { cropOf, seasonJobs, stepLabel } from '@/lib/garden';
+import { cropOf, FROST_NAME, seasonJobs, stepLabel, waitsFor } from '@/lib/garden';
 import { deleteOwnCrop, useData } from '@/lib/store';
 import { NUM } from '@/theme';
 
@@ -57,10 +57,10 @@ export default function CropScreen() {
             <H2>This season</H2>
             {r.jobs.map(x => <Body key={x.key} style={NUM}>{stepLabel(crop, x.step)}: {short(x.date, true)}</Body>)}
             {r.jobs.some(x => x.frostLate) ? <Body>That is after your first autumn frost, which kills this crop: start it earlier, under cover, or pick a quicker variety.</Body> : null}
-            {r.undated ? <Muted>Some dates count from the first autumn frost, which isn&apos;t set.</Muted> : null}
+            {r.undated ? <Muted>Some dates count from the {FROST_NAME[waitsFor(crop, s) ?? 'first']}, which isn&apos;t set.</Muted> : null}
           </Card>
         ) : null}
-      {!s.noFrost && !s.lastFrost && !s.firstFrost ? <Button label="Set frost dates" kind="quiet" onPress={() => router.push('/frost')} /> : null}
+      {!s.noFrost && (r.undated || (!s.lastFrost && !s.firstFrost)) ? <Button label="Set frost dates" kind="quiet" onPress={() => router.push('/frost')} /> : null}
 
       {crop.note ? <><H2>Notes</H2><Body>{crop.note}</Body></> : null}
       {used ? <Muted>Planted in {used} {used === 1 ? 'square' : 'squares'} of your beds.</Muted> : null}
