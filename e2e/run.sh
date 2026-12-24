@@ -216,7 +216,7 @@ for F in $FLOWS; do
     06-*)
       check_rows "holds no bed and no square after Delete" "0|0;" "select (select count(*) from item where kind = 'bed'), (select count(*) from item where kind = 'planting')" || FAILED=1 ;;
     07-*)
-      check_rows "holds the ready plan: one 4 x 4 bed, 16 squares, 7 crops" "1|4|4|16|7;" "select count(*), max(json_extract(json, '\$.cols')), max(json_extract(json, '\$.rows')), (select count(*) from item where kind = 'planting'), (select count(distinct json_extract(json, '\$.crop')) from item where kind = 'planting') from item where kind = 'bed'" || FAILED=1
+      check_rows "holds the ready plan: one 4 x 4 bed noted as filled by it, 16 squares, 7 crops" "1|4|4|mixed|16|7;" "select count(*), max(json_extract(json, '\$.cols')), max(json_extract(json, '\$.rows')), max(json_extract(json, '\$.readyPlan')), (select count(*) from item where kind = 'planting'), (select count(distinct json_extract(json, '\$.crop')) from item where kind = 'planting') from item where kind = 'bed'" || FAILED=1
       check_rows "kept the UK, south frost dates" '"04-20"|"10-25";' "select (select json from item where kind = 'setting' and id = 'lastFrost'), (select json from item where kind = 'setting' and id = 'firstFrost')" || FAILED=1
       check_rows "noted exactly one ask for a rating" "1;" "select json from item where kind = 'setting' and id = 'rateAsked'" || FAILED=1 ;;
   esac

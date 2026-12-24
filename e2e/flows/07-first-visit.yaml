@@ -1,6 +1,7 @@
 # One whole first visit to 1.2.0 on an app with nothing in it, as someone in a hurry makes it: a bed, filled with a ready
 # plan in one tap, its dates from the region, every date on the To do list, and back on the Garden page.
 # That last step is the one moment Apple's rating prompt is asked for (a finished plan, looked at for over four seconds).
+# It holds in every month of the year: src/lib/__tests__/flow-07.test.tsx walks this file on the app's own screens in each.
 # run.sh then checks the bed, its 16 squares, the frost dates and that the app noted exactly one ask. iOS decides itself
 # whether it shows the prompt, so the prompt is closed if it came and never required.
 appId: app.sowplot
@@ -64,6 +65,16 @@ name: First visit, a ready plan with its dates
     visible: "Season 20.*"
     timeout: 15000
 - takeScreenshot: 14-every-date
+# From March to October some of this plan's weeks have gone by, and the list opens with their jobs under "Still to do". While
+# they are open the app rightly asks nothing, so they are ticked here, as someone does who has done them. In winter there are none.
+- runFlow:
+    when:
+      visible: "Tick all late jobs done"
+    commands:
+      - tapOn: "Tick all late jobs done"
+      - extendedWaitUntil:
+          notVisible: "Tick all late jobs done"
+          timeout: 10000
 # Six seconds of looking. Nothing may be asked here, while the list is being read.
 - extendedWaitUntil:
     visible: "Not Now"
@@ -83,8 +94,16 @@ name: First visit, a ready plan with its dates
       - takeScreenshot: 15b-rating-prompt
       - tapOn: "Not Now"
 - extendedWaitUntil:
-    visible:
-      id: "next-job"
+    visible: "Bed 1.*"
     timeout: 20000
-- assertVisible: "Bed 1.*"
 - takeScreenshot: 15-garden-next
+# The Garden page names the next job. From late July to October this plan has none left; then the To do list must say so.
+- runFlow:
+    when:
+      notVisible:
+        id: "next-job"
+    commands:
+      - tapOn: "To do"
+      - extendedWaitUntil:
+          visible: "Everything is done for this season.*"
+          timeout: 15000

@@ -119,6 +119,12 @@ export function cropDates(crop: Crop, season: number, s: Pick<Settings, 'lastFro
   return out;
 }
 
+/** Which frost date a crop's missing dates wait for, by its own timings: the last spring frost or the first autumn one.
+ *  Null when every date it counts from is set. */
+export function waitsFor(crop: Pick<Crop, 'timings'>, s: Pick<Settings, 'lastFrost' | 'firstFrost'>): 'last' | 'first' | null {
+  return crop.timings.find(t => !(t.from === 'last' ? s.lastFrost : s.firstFrost))?.from ?? null;
+}
+
 export type Plan =
   | { kind: 'noFrost' }
   | { kind: 'noDate' }

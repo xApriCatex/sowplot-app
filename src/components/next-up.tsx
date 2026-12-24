@@ -7,7 +7,7 @@ import { CropChip } from '@/components/crop-mark';
 import { Body, Button, Card, H2, Muted } from '@/components/ui';
 import { useToday } from '@/lib/clock';
 import { short, weekStart } from '@/lib/dates';
-import { grown, type Job, nextJobs, plan, stepLabel, whenWeek } from '@/lib/garden';
+import { grown, type Job, nextJobs, plan, stepLabel, waitsFor, whenWeek } from '@/lib/garden';
 import type { Bed } from '@/lib/model';
 import { useData } from '@/lib/store';
 import { F, NUM, themed, useC } from '@/theme';
@@ -16,6 +16,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const jobText = (j: Job) => `${stepLabel(j.crop, j.step)}: ${j.crop.name}`;
 const dateText = (j: Job, today: string) =>
   `About ${short(j.date, j.date.slice(0, 4) !== today.slice(0, 4))} · ${whenWeek(weekStart(j.date), today).toLowerCase()}`;
+
+const FROST = { last: 'last spring frost', first: 'first autumn frost' } as const;
 
 /** Under a bed with something planted: that it is finished, its next three jobs, or the way to its dates. */
 export function BedPlan({ bed }: { bed: Bed }) {
@@ -31,6 +33,8 @@ export function BedPlan({ bed }: { bed: Bed }) {
   const p = plan(one, today);
   if (p.kind === 'noFrost' && !full) return null;
   const { next, late } = p.kind === 'jobs' ? nextJobs(p.jobs, d.done, today, 3) : { next: [], late: 0 };
+  const undated = p.kind === 'jobs' ? p.undated : [];
+  const dated = p.kind === 'jobs' && p.jobs.length > 0;
   return (
     <Card>
       <H2>{full ? 'This bed is planned' : 'When to sow and plant'}</H2>
@@ -51,9 +55,13 @@ export function BedPlan({ bed }: { bed: Bed }) {
         </View>
       ))}
       {late ? <Muted>{late === 1 ? 'The date of 1 earlier job has' : `The dates of ${late} earlier jobs have`} already passed. To do lists {late === 1 ? 'it' : 'them'} first.</Muted> : null}
-      {p.kind === 'jobs' && p.undated.length ? <Muted>{p.undated.map(c => c.name).join(', ')} {p.undated.length === 1 ? 'is' : 'are'} counted from your first autumn frost, which isn&apos;t set.</Muted> : null}
+      {(['last', 'first'] as const).map(which => {
+        const wait = undated.filter(c => waitsFor(c, d.settings) === which);
+        return wait.length ? <Muted key={which}>{wait.map(c => c.name).join(', ')} {wait.length === 1 ? 'is' : 'are'} counted from your {FROST[which]}, which isn&apos;t set.</Muted> : null;
+      })}
       {/* dismissTo: back to the tabs under this page, never a second copy of them on top. */}
-      {p.kind === 'jobs' && p.jobs.length ? <Button label="See every date" kind={full ? 'primary' : 'quiet'} onPress={() => router.dismissTo('/todo')} hint="Opens the To do list" /> : null}
+      {dated ? <Button label="See every date" kind={full ? 'primary' : 'quiet'} onPress={() => router.dismissTo('/todo')} hint="Opens the To do list" /> : null}
+      {undated.length ? <Button label="Set frost dates" kind={dated ? 'quiet' : 'primary'} onPress={() => router.push('/frost')} /> : null}
     </Card>
   );
 }

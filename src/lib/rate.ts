@@ -7,6 +7,7 @@
 // The moment passes. It is kept in memory only, and is gone once the app or the Garden page is left, two minutes after the
 // plan was looked at, when anything goes wrong or any message opens, and when it has been used. The next look at a finished
 // plan earns a new one. So it can never come up hours later, in the middle of something else.
+// The look that earns it is counted from when the plan on the page is a finished one, and is over at the same troubles.
 import { AppState } from 'react-native';
 import * as StoreReview from 'expo-store-review';
 
@@ -29,21 +30,42 @@ let looked: { steady: number; wall: number } | null = null;
 /** Counts every visit to the Garden page and everything that ends a moment, so an ask still settling knows it is out of date. */
 let turn = 0;
 
-/** Call when something went wrong or was refused, a message opened, or the app was left: nothing is asked until a finished
- *  plan has been looked at again. */
-export function dropMoment(): void { looked = null; turn++; }
+/** A page showing a plan, while it is open. `since`: from when its plan has been a finished one, null while it is not.
+ *  `over`: something went wrong or was asked meanwhile, so this look earns nothing any more. */
+type Look = { good: () => boolean; since: number | null; over: boolean };
+/** Usually one; two for an instant while one page takes over from another. */
+const looks = new Set<Look>();
 
-/** From launch: leaving the app ends the moment. Returns the way to stop watching. */
+/** The time counts from the moment the plan is a finished one, and from nothing again each time it was not. */
+function count(l: Look): void {
+  if (l.over || !l.good()) l.since = null;
+  else l.since ??= performance.now();
+}
+
+function forget(): void { looked = null; turn++; }
+
+/** Call when something went wrong or was refused, a message opened, or the app was left: nothing is asked until a finished
+ *  plan has been looked at again, from the start, on a page opened after this. */
+export function dropMoment(): void {
+  forget();
+  looks.forEach(l => { l.over = true; l.since = null; });
+}
+
+/** From launch: leaving the app ends the moment; coming back to a page with a plan on it is a new look, so time away never
+ *  counts. Returns the way to stop watching. */
 export function watchLeaving(): () => void {
-  const sub = AppState.addEventListener('change', s => { if (s !== 'active') dropMoment(); });
+  const sub = AppState.addEventListener('change', s => {
+    if (s !== 'active') dropMoment();
+    else looks.forEach(l => { l.over = false; l.since = null; count(l); });
+  });
   return () => sub.remove();
 }
 
 /**
- * True when what was just on screen is a plan that came out well. A bed (its own page) or the To do list (`bedId` left out):
+ * True when what is on screen is a plan that came out well. A bed (its own page) or the To do list (`bedId` left out):
  * at least half a bed planted, its dates worked out, and nothing on it asking for attention (a date missing for want of a
- * frost date, a crop too late to ripen, a job already late on the list). A ready-made plan nobody has touched counts only
- * on the To do list: tapping one button is not yet the gardener's own plan.
+ * frost date, a crop too late to ripen, a job from an earlier week still open). A ready-made plan nobody has touched counts
+ * only on the To do list: tapping one button is not yet the gardener's own plan.
  */
 export function goodPlan(d: Data, todayIso: string, bedId?: string): boolean {
   const planned = (bedId ? d.beds.filter(b => b.id === bedId) : d.beds).filter(b => {
@@ -54,12 +76,23 @@ export function goodPlan(d: Data, todayIso: string, bedId?: string): boolean {
   const p = plan(bedId ? { ...d, beds: planned } : d, todayIso);
   if (p.kind === 'noFrost') return !!bedId; // no dates to wait for: the plan itself is the whole of it
   if (p.kind !== 'jobs' || p.undated.length || p.jobs.some(j => j.frostLate)) return false;
-  return !!bedId || !weeks(p.jobs, d.done, todayIso).late.length;
+  return !weeks(p.jobs, d.done, todayIso).late.length;
 }
 
-/** Call when a page showing a plan is left: `ms` is how long it was open, `good` what goodPlan() says of it now. */
-export function noteLook(ms: number, good: boolean): void {
-  if (good && ms >= LOOKED_MS) looked = { steady: performance.now(), wall: Date.now() };
+/** Call when a page showing a plan opens; `good` says whether that plan is a finished one right now. Call `check` whenever
+ *  the garden changes while the page is open, and `leave` when it is left: a look that lasted earns the moment. */
+export function startLook(good: () => boolean): { check: () => void; leave: () => void } {
+  const mine: Look = { good, since: null, over: false };
+  looks.add(mine);
+  count(mine);
+  return {
+    check: () => count(mine),
+    leave: () => {
+      count(mine);
+      looks.delete(mine);
+      if (mine.since !== null && performance.now() - mine.since >= LOOKED_MS) looked = { steady: performance.now(), wall: Date.now() };
+    },
+  };
 }
 
 // By both clocks, whichever says more: the steady one may stand still while the phone sleeps, the other can be set.
@@ -97,5 +130,6 @@ export function askOnGarden(get: () => Data, mark: (used: number) => boolean, we
     try { await StoreReview.requestReview(); } catch { mark(before); }
   };
   void ask().catch(() => { /* a rating prompt is never worth an error message */ });
-  return () => { if (mine === turn) dropMoment(); };
+  // Only the moment: the page that opens instead may have begun its own look already.
+  return () => { if (mine === turn) forget(); };
 }
