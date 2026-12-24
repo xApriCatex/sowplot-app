@@ -2,7 +2,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import {
   Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, type TextInputProps, type TextProps, useWindowDimensions, View,
-  type ViewStyle,
+  type ScrollViewInstance, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -37,7 +37,7 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
   children: ReactNode; edges?: ('top' | 'left' | 'right' | 'bottom')[]; footer?: ReactNode;
 }) {
   const st = useSt();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: true });
   return (
     <SafeAreaView style={st.screen} edges={edges}>
