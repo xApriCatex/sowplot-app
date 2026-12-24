@@ -38,6 +38,7 @@ export default function Welcome() {
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']} footer={
       <Footer>
+        {/* One Button for both steps on purpose: its double-tap guard then covers the change from one to the other. */}
         {step === 1 ? <Button label="Get started" big onPress={() => setStep(2)} />
           : <Button label={`Make a ${size[0]} × ${size[1]} bed`} big onPress={() => finish(true)} />}
       </Footer>

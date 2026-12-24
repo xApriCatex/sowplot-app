@@ -35,7 +35,7 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
   const st = useSt();
   return (
     <SafeAreaView style={st.screen} edges={edges}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ScrollView testID="scroll" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer}
     </SafeAreaView>
   );
@@ -44,7 +44,7 @@ export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
 /** The one button a page is for, under the scrolling part, so it is on screen at every phone and text size. */
 export function Footer({ children }: { children: ReactNode }) {
   const st = useSt();
-  return <View style={st.footer}>{children}</View>;
+  return <View testID="footer" style={st.footer}>{children}</View>;
 }
 
 export function Title({ children }: { children: ReactNode }) {

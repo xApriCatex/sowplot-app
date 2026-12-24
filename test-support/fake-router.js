@@ -8,6 +8,7 @@ const Focus = React.createContext({ on: true, params: {} });
 
 const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() };
 
+/** @param {{ on: boolean, params?: Record<string, string>, children?: any }} props */
 function Page({ on, params, children }) {
   const value = React.useMemo(() => ({ on, params: params ?? {} }), [on, params]);
   return React.createElement(Focus.Provider, { value }, children);
