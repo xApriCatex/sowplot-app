@@ -75,18 +75,20 @@ name: First visit, a ready plan with its dates
       - extendedWaitUntil:
           notVisible: "Tick all late jobs done"
           timeout: 10000
-# Six seconds of looking. Nothing may be asked here, while the list is being read.
-- extendedWaitUntil:
-    visible: "Not Now"
-    timeout: 6000
-    optional: true
+# Six seconds of looking, really spent: Maestro counts a wait from the last tap, so a wait of six seconds here took one (run
+# 51532307647). Nothing may be asked meanwhile, while the list is being read.
+- evalScript: "${var t = Date.now(); while (Date.now() - t < 6000) {}}"
 - assertNotVisible: "Not Now"
 - tapOn: "Garden"
-# The Garden page settles for a second and a half before the ask.
-- extendedWaitUntil:
-    visible: "Not Now"
-    timeout: 10000
-    optional: true
+# The Garden page settles for a second and a half before the ask. Apple's window then lies over the page at once, but stays empty,
+# and hides the page from the robot, for as long as the robot keeps reading the screen: over 14 s in that run. So the phone is
+# left alone for 5 s between looks, for a minute at most.
+- repeat:
+    times: 12
+    while:
+      notVisible: "Not Now"
+    commands:
+      - evalScript: "${var t = Date.now(); while (Date.now() - t < 5000) {}}"
 - runFlow:
     when:
       visible: "Not Now"

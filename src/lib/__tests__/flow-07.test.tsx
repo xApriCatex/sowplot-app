@@ -23,8 +23,8 @@ import { dropMoment, goodPlan, TICKED } from '../rate';
 import * as store from '../store';
 
 jest.setTimeout(60_000);
-const mockApple = { asked: 0, shows: true, open: false };
-jest.mock('expo-store-review', () => ({ isAvailableAsync: async () => true, requestReview: async () => { mockApple.asked++; mockApple.open = mockApple.shows; } }));
+const mockApple = { asked: 0, shows: true, open: 0 };
+jest.mock('expo-store-review', () => ({ isAvailableAsync: async () => true, requestReview: async () => { mockApple.asked++; mockApple.open = mockApple.shows ? Date.now() : 0; } }));
 jest.mock('expo-sqlite', () => jest.requireActual('../../../test-support/fake-expo-sqlite'));
 jest.mock('../paths.native', () => ({ support: () => ({ exists: true, create: () => undefined, uri: 'file:///support/' }), dirUri: () => '/support' }));
 jest.mock('expo-router', () => jest.requireActual('../../../test-support/fake-router'));
@@ -79,8 +79,11 @@ function find(sel: Selector): Node[] {
   walk(screen.container);
   return out;
 }
-const prompt = (sel: Selector) => sel === 'Not Now' && mockApple.open;
-const seen = (sel: Selector) => prompt(sel) || find(sel).length > 0;
+/** Apple's window, from when it was asked for, hides the app from the robot, and can be read itself only later: 9 s in one
+ *  run, more than 14 in another. */
+const FILLS_MS = 25_000;
+const prompt = (sel: Selector) => sel === 'Not Now' && mockApple.open > 0 && Date.now() - mockApple.open >= FILLS_MS;
+const seen = (sel: Selector) => (mockApple.open ? prompt(sel) : find(sel).length > 0);
 const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 async function until(ok: () => boolean, ms: number): Promise<boolean> {
   for (let t = 0; t < ms && !ok(); t += 250) await pass(250);
@@ -102,14 +105,16 @@ async function run(steps: Step[], shots: string[]): Promise<void> {
     else if (name === 'assertNotVisible') must(await holds({ notVisible: arg }));
     else if (name === 'scrollUntilVisible') must(await holds({ visible: arg.element }));
     else if (name === 'waitForAnimationToEnd') await pass(500);
+    else if (name === 'evalScript') { // the one script used here: leaving the phone alone for a while
+      await pass(Number(/^\$\{var t = Date\.now\(\); while \(Date\.now\(\) - t < (\d+)\) \{\}\}$/.exec(arg)![1]));
+    } else if (name === 'repeat') {
+      for (let i = 0; i < arg.times && !seen(arg.while.notVisible); i++) await run(arg.commands, shots);
+    }
     else if (name === 'takeScreenshot') shots.push(arg);
     else if (name === 'runFlow') { if (await holds(arg.when)) await run(arg.commands, shots); } else if (name === 'tapOn') {
       must(await holds({ visible: arg }));
-      if (prompt(arg)) mockApple.open = false;
-      else {
-        must(!mockApple.open); // Apple's window covers the app
-        await fireEvent.press(find(arg)[0]);
-      }
+      if (prompt(arg)) mockApple.open = 0;
+      else await fireEvent.press(find(arg)[0]);
       await pass(1000);
     } else throw new Error(`this test does not know the robot's command ${name}`);
   }
@@ -155,7 +160,7 @@ async function visit(day: Date) {
   expect(shots).toEqual(expect.arrayContaining(['14-every-date', '15-garden-next']));
 }
 
-beforeEach(() => { mockApple.asked = 0; mockApple.shows = true; mockApple.open = false; });
+beforeEach(() => { mockApple.asked = 0; mockApple.shows = true; mockApple.open = 0; });
 afterEach(() => { jest.useRealTimers(); });
 
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2027, m, 15, 10, 0));
