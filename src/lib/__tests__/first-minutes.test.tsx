@@ -130,6 +130,16 @@ describe('the first bed', () => {
     expect(screen.queryByTestId('ready-mixed')).toBeNull();
     expect(screen.getByText('This bed is planned')).toBeTruthy();
   });
+  test('the same squares planted by hand: no other plan to tap, no "Empty the bed"', async () => {
+    const b = await open();
+    await fireEvent.press(screen.getByTestId('ready-mixed'));
+    const crops = [...store.getData().plantings].sort((x, y) => x.cell - y.cell).map(p => p.crop);
+    await tap('Empty the bed');
+    await act(async () => { crops.forEach((c, cell) => store.plant(b.id, [cell], c)); });
+    expect(screen.getByText('This bed is planned')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Empty the bed' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Salad bed' })).toBeNull();
+  });
   test('a bed of one or two squares offers none', async () => {
     await open(2, 1);
     expect(screen.queryByText('Or start with a ready plan')).toBeNull();
@@ -143,6 +153,28 @@ describe('the first bed', () => {
     expect(screen.queryByRole('button', { name: 'Get my dates' })).toBeNull();
     await tap('See every date');
     expect(went()).toEqual([['dismissTo', '/todo']]); // push or navigate would lay a second set of tabs over this one
+  });
+  test('a missing frost date is named as the crops need it, with the way to set it, also when nothing could be dated', async () => {
+    const b = await open();
+    const says = (words: RegExp) => screen.queryAllByText(words).length;
+    const buttons = () => ['Set frost dates', 'See every date', 'Get my dates'].filter(name => screen.queryByRole('button', { name }));
+    await act(async () => { store.setFrost({ lastFrost: null, firstFrost: '10-20', noFrost: false }); store.plant(b.id, [0], 'tomato'); });
+    expect(says(/^Tomato is counted from your last spring frost, which isn't set\.$/)).toBe(1);
+    expect(says(/autumn/)).toBe(0);
+    expect(buttons()).toEqual(['Set frost dates']); // no job at all has a date
+    await act(async () => { store.plant(b.id, [1], 'garlic'); store.plant(b.id, [2], 'basil'); });
+    expect(says(/^Basil, Tomato are counted from your last spring frost, which isn't set\.$/)).toBe(1);
+    expect(says(/autumn/)).toBe(0); // garlic has its date
+    expect(buttons()).toEqual(['Set frost dates', 'See every date']);
+    await act(async () => { store.setFrost({ lastFrost: '04-15', firstFrost: null, noFrost: false }); });
+    expect(says(/^Garlic is counted from your first autumn frost, which isn't set\.$/)).toBe(1);
+    expect(says(/spring/)).toBe(0);
+    expect(buttons()).toEqual(['Set frost dates', 'See every date']);
+    await tap('Set frost dates');
+    expect(went()).toEqual([['push', '/frost']]);
+    await act(async () => { store.setFrost(DATES); });
+    expect(says(/isn't set/)).toBe(0);
+    expect(buttons()).toEqual(['See every date']);
   });
   test('where there is no frost it promises no dates', async () => {
     store.setFrost({ lastFrost: null, firstFrost: null, noFrost: true });

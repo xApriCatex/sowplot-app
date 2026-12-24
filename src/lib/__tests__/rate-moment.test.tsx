@@ -1,7 +1,7 @@
 // When Apple's rating prompt comes up (43fx, 41r), on the real screens: back on the Garden page after looking at a finished
 // plan with its dates. Never on opening the app, never after something went wrong, never twice for one moment, never once
 // the person has gone.
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 
 import * as fakeRouter from '../../../test-support/fake-router';
@@ -12,17 +12,17 @@ import BedScreen from '../../app/bed/[id]';
 import Pro from '../../app/pro';
 import { confirm, notify } from '../../components/confirm';
 import { blank, type Data, type Planting } from '../model';
-import { askOnGarden, dropMoment, goodPlan, MOMENT_MS, noteLook, watchLeaving } from '../rate';
+import { askOnGarden, dropMoment, goodPlan, MOMENT_MS, startLook, watchLeaving } from '../rate';
 import * as store from '../store';
 
 jest.setTimeout(20_000); // the first test draws a whole screen for the first time: over 5 s on a busy PC
 const mockAsked = { n: 0, refuses: false };
-const mockDb = { full: false };
+const mockDb = { full: false, unreadable: 0 };
 jest.mock('expo-store-review', () => ({ isAvailableAsync: async () => true, requestReview: async () => { if (mockAsked.refuses) throw new Error('no window'); mockAsked.n++; } }));
 jest.mock('../db', () => {
   const write = () => { if (mockDb.full) throw new Error('database or disk is full'); };
   const M = jest.requireActual('../model');
-  return { loadAll: () => M.blank(), loadProblem: () => 0, put: write, del: write, replaceAll: write, batch: (f: () => void) => { write(); f(); } };
+  return { loadAll: () => M.blank(), loadProblem: () => mockDb.unreadable, put: write, del: write, replaceAll: write, batch: (f: () => void) => { write(); f(); } };
 });
 jest.mock('expo-router', () => jest.requireActual('../../../test-support/fake-router'));
 jest.mock('../share', () => ({ sweepShares: () => undefined }));
@@ -84,7 +84,7 @@ beforeEach(() => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   toApp = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: (s: string) => void) => { toApp.push(f); return { remove: () => { toApp = toApp.filter(x => x !== f); } }; }) as never);
-  mockAsked.n = 0; mockAsked.refuses = false; mockDb.full = false; foreground = 'active';
+  mockAsked.n = 0; mockAsked.refuses = false; mockDb.full = false; mockDb.unreadable = 0; foreground = 'active';
   stop = watchLeaving(); // the root layout does this at launch
 });
 afterEach(() => { stop(); jest.useRealTimers(); });
@@ -131,6 +131,14 @@ describe('the moment', () => {
     await look('bed');
     expect(mockAsked.n).toBe(1);
   });
+  test('the same squares as a ready plan, but planted by hand, are the gardener\'s own plan: the bed itself is enough', async () => {
+    await open(garden(0));
+    await act(async () => { store.setReadyPlan('b1', 'mixed'); });
+    const crops = [...store.getData().plantings].sort((a, b) => a.cell - b.cell).map(p => p.crop);
+    await act(async () => { store.setReadyPlan('b1', null); crops.forEach((c, cell) => store.plant('b1', [cell], c)); });
+    await look('bed');
+    expect(mockAsked.n).toBe(1);
+  });
   test('where there is no frost, the planned bed itself is enough', async () => {
     await open(garden(8, { settings: { lastFrost: null, firstFrost: null, noFrost: true } }));
     await look('todo'); // that page only says there are no dates
@@ -173,6 +181,17 @@ describe('someone updating from 1.1.1', () => {
     await act(async () => { store.tick(Object.keys(ticks(5)), true, TODAY); });
     await look('bed');
     expect(mockAsked.n).toBe(1);
+  });
+  test.each([[0, 0], [3, 1], [20, 2]])('the first tick writes down what was used up before it (%i ticked: %i), also before the Garden page was ever seen', async (n, asks) => {
+    store.replaceGarden(garden(16, { done: ticks(n) }));
+    store.setSetting('rateAsked', undefined);
+    const more = Object.keys(ticks(30)).slice(20);
+    mockDb.full = true;
+    expect(() => store.tick(more, true, TODAY)).toThrow(store.SAVE_FAILED);
+    expect(used()).toBeUndefined();
+    mockDb.full = false;
+    store.tick(more, true, TODAY);
+    expect(used()).toBe(asks);
   });
 });
 
@@ -279,14 +298,15 @@ describe('(b) "already asked" is remembered only when it is true', () => {
 test('one moment is good for one ask, even when iOS refused it and the page is shown again at once', async () => {
   let n = 0;
   const show = async () => { askOnGarden(() => garden(8, { settings: { rateAsked: n } }), x => { n = x; return true; }, () => true); await later(3000); };
-  noteLook(6000, true);
+  const lookAtIt = async () => { const l = startLook(() => true); await later(6000); l.leave(); };
+  await lookAtIt();
   mockAsked.refuses = true;
   await show();
   expect(n).toBe(0);
   mockAsked.refuses = false;
   await show();
   expect(mockAsked.n).toBe(0);
-  noteLook(6000, true); // the plan looked at again
+  await lookAtIt(); // the plan looked at again
   await show();
   expect([mockAsked.n, n]).toEqual([1, 1]);
 });
@@ -294,11 +314,23 @@ test('one moment is good for one ask, even when iOS refused it and the page is s
 describe('(c) not while something needs attention, and not after something failed', () => {
   test('not while something is wrong with the saved garden', async () => {
     let well = true;
-    noteLook(6000, true);
+    const l = startLook(() => true);
+    await later(6000);
+    l.leave();
     askOnGarden(() => garden(8), () => true, () => well);
     await later(500);
     well = false; // found out during the wait
     await later(5000);
+    expect(mockAsked.n).toBe(0);
+  });
+  test('nor while saved rows cannot be read, also once the warning about them was tapped away', async () => {
+    mockDb.unreadable = 2;
+    await open(garden(8));
+    await look('bed');
+    expect(mockAsked.n).toBe(0);
+    await act(async () => { store.dismissProblem(); });
+    await look('bed');
+    await look('todo');
     expect(mockAsked.n).toBe(0);
   });
   test('a plan with a missing date, a crop too late to ripen or a job already late does not count', () => {
@@ -313,8 +345,13 @@ describe('(c) not while something needs attention, and not after something faile
     const tooLate = garden(8, { plantings: squares(8, 'sweet-potato'), settings: { lastFrost: '05-15', firstFrost: '08-20' } });
     expect(goodPlan(tooLate, TODAY)).toBe(false);
     expect(goodPlan(tooLate, TODAY, 'b1')).toBe(false);
-    expect(goodPlan(d, '2027-04-01')).toBe(false); // the sowing weeks ago is still open, in red on the list
-    expect(goodPlan({ ...d, done: { '2027:kale:indoor': '2027-03-04', '2027:kale:transplant': '2027-03-25' } }, '2027-04-01')).toBe(true);
+    for (const at of [undefined, 'b1']) { // the sowing weeks ago is still open: in red on the list, and said on the bed
+      expect(goodPlan(d, '2027-04-01', at)).toBe(false);
+      expect(goodPlan({ ...d, done: { '2027:kale:indoor': '2027-03-04' } }, '2027-04-01', at)).toBe(false);
+      expect(goodPlan({ ...d, done: { '2027:kale:indoor': '2027-03-04', '2027:kale:transplant': '2027-03-25' } }, '2027-04-01', at)).toBe(true);
+    }
+    const two = { ...d, beds: [...d.beds, { ...d.beds[0], id: 'b2' }], plantings: [...squares(8), ...squares(8, 'garlic', 'b2')] };
+    expect([goodPlan(two, '2027-04-01', 'b1'), goodPlan(two, '2027-04-01', 'b2'), goodPlan(two, '2027-04-01')]).toEqual([false, true, false]); // a bed answers for its own jobs
     expect(goodPlan(d, TODAY, 'gone')).toBe(false);
   });
   test.each<[string, () => unknown]>([
@@ -333,6 +370,92 @@ describe('(c) not while something needs attention, and not after something faile
     await act(async () => { trouble(); });
     await later(10_000);
     expect(mockAsked.n).toBe(0);
+    await look('bed');
+    expect(mockAsked.n).toBe(1);
+  });
+  test('a tick that could not be saved ends the look at the list: leaving it earns nothing, the next look does', async () => {
+    await open(garden(8));
+    await go('todo');
+    await later(6000);
+    mockDb.full = true;
+    await fireEvent.press(screen.getByTestId('job-2027:kale:indoor'));
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    mockDb.full = false;
+    await go('garden');
+    await later(10_000);
+    expect(mockAsked.n).toBe(0);
+    await go('todo'); // however long the list is read after a failure on it, that visit earns nothing
+    mockDb.full = true;
+    await fireEvent.press(screen.getByTestId('job-2027:kale:indoor'));
+    mockDb.full = false;
+    await fireEvent.press(screen.getByTestId('job-2027:kale:indoor'));
+    await later(60_000);
+    await go('garden');
+    await later(10_000);
+    expect(mockAsked.n).toBe(0);
+    await look('todo', 3500); // a new look starts from nothing
+    expect(mockAsked.n).toBe(0);
+    await look('todo', 4500);
+    expect(mockAsked.n).toBe(1);
+  });
+  test('a question asked on the bed itself ends the look too, whatever the answer was', async () => {
+    await open(garden(8));
+    await go('bed');
+    await later(6000);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete this bed' }));
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    await later(6000);
+    await go('garden');
+    await later(10_000);
+    expect(mockAsked.n).toBe(0);
+    await look('bed');
+    expect(mockAsked.n).toBe(1);
+  });
+  test('leaving the Garden page does not end the look the next page has already begun', async () => {
+    const leave = askOnGarden(() => garden(8), () => true, () => true);
+    const l = startLook(() => true); // on the phone the new page can come up before the old one is told it was left
+    leave();
+    await later(6000);
+    l.leave();
+    askOnGarden(() => garden(8), () => true, () => true);
+    await later(3000);
+    expect(mockAsked.n).toBe(1);
+  });
+  test('only time spent on a finished plan counts: from when it became one, and from nothing again after it was not', async () => {
+    const spring = async () => { jest.setSystemTime(new Date(2027, 3, 1, 10, 0)); await open(garden(8)); };
+    await spring(); // two jobs of March are still open
+    await go('todo');
+    await later(20_000);
+    await fireEvent.press(screen.getByRole('button', { name: 'Tick all late jobs done' }));
+    await later(1000);
+    await go('garden');
+    await later(10_000);
+    expect(mockAsked.n).toBe(0); // twenty seconds on a list with late jobs, one on a finished plan
+    await go('todo');
+    await later(3000);
+    const untick = (on: boolean) => act(async () => { store.tick(['2027:kale:transplant'], on, '2027-04-01'); });
+    await untick(false);
+    await later(3000);
+    await untick(true);
+    await later(3000);
+    await go('garden');
+    await later(10_000);
+    expect(mockAsked.n).toBe(0); // three seconds twice are not four at a stretch
+    await go('todo');
+    await untick(false);
+    await later(3000);
+    await untick(true);
+    await later(4500);
+    await go('garden');
+    await later(3000);
+    expect(mockAsked.n).toBe(1);
+  });
+  test('a bed with a job from an earlier week still open does not count, on its own page either', async () => {
+    jest.setSystemTime(new Date(2027, 3, 1, 10, 0));
+    await open(garden(8));
+    await look('bed', 20_000);
+    expect(mockAsked.n).toBe(0);
+    await act(async () => { store.tick(['2027:kale:indoor', '2027:kale:transplant'], true, '2027-04-01'); });
     await look('bed');
     expect(mockAsked.n).toBe(1);
   });

@@ -185,6 +185,25 @@ test('43hn: saving another date does not repair an unreadable date with a blank'
   expect(open().fileData().missing).toBe(0);
 });
 
+test('43hs: a garden with unreadable rows stays unwell when the warning is tapped away, until they are mended', () => {
+  open().addBed(2, 2);
+  expect(open().gardenWell()).toBe(true);
+  const raw = fake().raw('sowplot.db');
+  raw.exec("INSERT INTO item VALUES ('setting','units','torn')");
+  raw.close();
+  let s = open();
+  expect(s.gardenWell()).toBe(false);
+  s.dismissProblem();
+  expect(s.gardenWell()).toBe(false);
+  s.setSetting('units', 'cm');
+  s = open();
+  expect(s.gardenWell()).toBe(true);
+  const gone = fake().raw('sowplot.db');
+  gone.exec('ALTER TABLE item RENAME TO gone');
+  gone.close();
+  expect(open().gardenWell()).toBe(false);
+});
+
 test('43hs: both file actions ask before using a partial garden and honour Cancel', async () => {
   open().addBed(3, 2);
   const raw = fake().raw('sowplot.db');

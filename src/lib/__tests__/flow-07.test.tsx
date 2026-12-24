@@ -19,7 +19,7 @@ import Welcome from '../../app/welcome';
 import { today } from '../dates';
 import { plan, weeks } from '../garden';
 import { blank } from '../model';
-import { dropMoment } from '../rate';
+import { dropMoment, goodPlan, TICKED } from '../rate';
 import * as store from '../store';
 
 jest.setTimeout(60_000);
@@ -177,5 +177,13 @@ test('the months do differ: this plan has late jobs in spring and summer, and no
     const w = weeks(p.jobs, {}, today(d));
     return `${w.late.length ? 'late' : ''}${w.weeks.length ? ' ahead' : ''}`.trim();
   };
+  // Between the days walked above: on every day of the year the late ones, ticked, leave a plan that earns the request, and
+  // are too few for the second one (rate.ts).
+  for (let i = 0; i < 365; i++) {
+    const day = today(new Date(2027, 0, 1 + i, 10, 0));
+    const p = plan(garden, day);
+    const done = p.kind === 'jobs' ? Object.fromEntries(weeks(p.jobs, {}, day).late.map(j => [j.key, day])) : {};
+    expect([day, goodPlan({ ...garden, done }, day), Object.keys(done).length < TICKED]).toEqual([day, true, true]);
+  }
   expect(MONTHS.map(say)).toEqual(['ahead', 'ahead', 'late ahead', 'late ahead', 'late ahead', 'late ahead', 'late ahead', 'late', 'late', 'late', 'ahead', 'ahead']);
 });
