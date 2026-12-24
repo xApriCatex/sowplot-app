@@ -195,10 +195,17 @@ export function setVariety(bedId: string, cell: number, variety: string) {
 export function tick(keys: readonly string[], on: boolean, todayIso: string) {
   const change = keys.filter(k => !!data.done[k] !== on);
   if (!change.length) return;
-  store(() => db.batch(() => { if (on) change.forEach(k => db.put('done', k, todayIso)); else db.del('done', change); }));
+  // The rating requests 1.1.1 used up are worked out from the ticks (asksUsed), so they are written down before the first
+  // tick on this version: otherwise three late jobs ticked on a first visit would read as "already asked".
+  const settings: Settings = { ...data.settings, rateAsked: asksUsed(data) };
+  const unwritten = data.settings.rateAsked === undefined;
+  store(() => db.batch(() => {
+    if (unwritten) db.put('setting', 'rateAsked', settings.rateAsked);
+    if (on) change.forEach(k => db.put('done', k, todayIso)); else db.del('done', change);
+  }));
   const done = { ...data.done };
   change.forEach(k => { if (on) done[k] = todayIso; else delete done[k]; });
-  commit({ done });
+  commit({ done, settings });
 }
 
 // ---- own crops (Pro to add; editing and deleting stay free) ----

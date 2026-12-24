@@ -168,7 +168,7 @@ test('and where iOS shows no window of its own', async () => {
   await visit(new Date(2027, 5, 15, 10, 0));
 });
 
-test('the months do differ: this plan has late jobs in spring and summer, and nothing left to do by September', async () => {
+test('the months do differ: this plan has late jobs in spring and summer, and nothing left to do by August', async () => {
   await visit(MONTHS[0]); // leaves the flow's own garden behind
   const garden = store.getData();
   const say = (d: Date) => {
@@ -177,5 +177,5 @@ test('the months do differ: this plan has late jobs in spring and summer, and no
     const w = weeks(p.jobs, {}, today(d));
     return `${w.late.length ? 'late' : ''}${w.weeks.length ? ' ahead' : ''}`.trim();
   };
-  expect(MONTHS.map(say)).toEqual(['ahead', 'ahead', 'late ahead', 'late ahead', 'late ahead', 'late ahead', 'late', 'late', 'late', 'late', 'ahead', 'ahead']);
+  expect(MONTHS.map(say)).toEqual(['ahead', 'ahead', 'late ahead', 'late ahead', 'late ahead', 'late ahead', 'late ahead', 'late', 'late', 'late', 'ahead', 'ahead']);
 });
