@@ -24,7 +24,10 @@ module.exports = {
   Page,
   useFocusEffect,
   useLocalSearchParams: () => React.useContext(Focus).params,
-  Stack: { Screen: () => null },
+  Stack: Object.assign(() => null, { Screen: () => null }),
+  ThemeProvider: ({ children }) => children,
+  DarkTheme: { colors: {} },
+  DefaultTheme: { colors: {} },
   Redirect: () => null,
   /** Every call so far, in order: [['replace', '/'], ['push', {...}]]. */
   went: () => Object.entries(router).flatMap(([name, f]) => f.mock.calls.map((c, i) => [f.mock.invocationCallOrder[i], name, c[0]]))

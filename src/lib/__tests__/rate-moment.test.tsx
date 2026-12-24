@@ -7,11 +7,12 @@ import { Alert, AppState } from 'react-native';
 import * as fakeRouter from '../../../test-support/fake-router';
 import Garden from '../../app/(tabs)/index';
 import Todo from '../../app/(tabs)/todo';
+import RootLayout from '../../app/_layout';
 import BedScreen from '../../app/bed/[id]';
 import Pro from '../../app/pro';
 import { confirm, notify } from '../../components/confirm';
 import { blank, type Data, type Planting } from '../model';
-import { dropMoment, goodPlan, MOMENT_MS, watchLeaving } from '../rate';
+import { askOnGarden, dropMoment, goodPlan, MOMENT_MS, noteLook, watchLeaving } from '../rate';
 import * as store from '../store';
 
 jest.setTimeout(20_000); // the first test draws a whole screen for the first time: over 5 s on a busy PC
@@ -24,9 +25,10 @@ jest.mock('../db', () => {
   return { loadAll: () => M.blank(), loadProblem: () => 0, put: write, del: write, replaceAll: write, batch: (f: () => void) => { write(); f(); } };
 });
 jest.mock('expo-router', () => jest.requireActual('../../../test-support/fake-router'));
+jest.mock('../share', () => ({ sweepShares: () => undefined }));
 jest.mock('expo-print', () => ({ printAsync: async () => undefined }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
-jest.mock('../pro', () => ({ ...jest.requireActual('../pro-common'), isPro: () => false, usePro: () => ({ pro: false, product: 'ready' }), loadPrice: async () => undefined }));
+jest.mock('../pro', () => ({ ...jest.requireActual('../pro-common'), isPro: () => false, usePro: () => ({ pro: false, product: 'ready' }), loadPrice: async () => undefined, startPro: async () => undefined }));
 
 const { Page } = fakeRouter;
 const TODAY = '2026-12-24';
@@ -206,6 +208,31 @@ describe('(a) gone before the prompt came: dropped, never kept for later', () =>
       await view.unmount();
     }
   });
+  test('the app left for a moment on another page, after the plan was looked at: nothing pops up on the Garden page', async () => {
+    await open(garden(8));
+    await go('bed');
+    await later(6000);
+    await go('crops');
+    await app('background');
+    await later(10_000); // well inside the two minutes
+    await app('active');
+    await look('crops', 500);
+    expect(mockAsked.n).toBe(0);
+  });
+  test('the root of the app watches for that from launch', async () => {
+    stop();
+    expect(toApp).toHaveLength(0);
+    const root = await render(<RootLayout />);
+    await open(garden(8));
+    await go('bed');
+    await later(6000);
+    await go('crops');
+    await app('inactive');
+    await app('active');
+    await look('crops', 500);
+    expect(mockAsked.n).toBe(0);
+    await root.unmount();
+  });
   test('two minutes spent elsewhere in the app, or the clock moved, ends the moment', async () => {
     await open(garden(8));
     await go('bed');
@@ -249,7 +276,31 @@ describe('(b) "already asked" is remembered only when it is true', () => {
   });
 });
 
+test('one moment is good for one ask, even when iOS refused it and the page is shown again at once', async () => {
+  let n = 0;
+  const show = async () => { askOnGarden(() => garden(8, { settings: { rateAsked: n } }), x => { n = x; return true; }, () => true); await later(3000); };
+  noteLook(6000, true);
+  mockAsked.refuses = true;
+  await show();
+  expect(n).toBe(0);
+  mockAsked.refuses = false;
+  await show();
+  expect(mockAsked.n).toBe(0);
+  noteLook(6000, true); // the plan looked at again
+  await show();
+  expect([mockAsked.n, n]).toEqual([1, 1]);
+});
+
 describe('(c) not while something needs attention, and not after something failed', () => {
+  test('not while something is wrong with the saved garden', async () => {
+    let well = true;
+    noteLook(6000, true);
+    askOnGarden(() => garden(8), () => true, () => well);
+    await later(500);
+    well = false; // found out during the wait
+    await later(5000);
+    expect(mockAsked.n).toBe(0);
+  });
   test('a plan with a missing date, a crop too late to ripen or a job already late does not count', () => {
     const d = garden(8);
     expect(goodPlan(d, TODAY)).toBe(true);
