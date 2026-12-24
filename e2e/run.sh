@@ -126,7 +126,7 @@ driver_never_started() {
 }
 
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
-FLOWS="01-first-run 02-plant 03-todo 04-after-restart 05-pro-locked 06-delete-bed"
+FLOWS="01-first-run 02-plant 03-todo 04-after-restart 05-pro-locked 06-delete-bed 07-first-visit"
 FAILED=0
 for X in "$HERE"/flows/*.yaml; do
   case " $FLOWS " in *" $(basename "$X" .yaml) "*) ;; *) echo "FAILED: flow $(basename "$X") is not in the list in run.sh"; FAILED=1 ;; esac

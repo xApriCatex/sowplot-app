@@ -4,7 +4,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { attempt } from '@/components/attempt';
 import { BedPreview } from '@/components/bed-grid';
-import { Chip, Chips, H2, Muted } from '@/components/ui';
+import { Chip, Chips, H2, Muted, useToTop } from '@/components/ui';
 import type { Bed, Planting } from '@/lib/model';
 import { READY_FROM, READY_PLANS, type ReadyPlan, readyPlanOf, readySquares, readyWords } from '@/lib/ready-plans';
 import { setReadyPlan, useData } from '@/lib/store';
@@ -17,11 +17,14 @@ export function ReadyPlans({ bed }: { bed: Bed }) {
   const d = useData();
   const st = useSt();
   const c = useC();
+  const toTop = useToTop();
   const empty = !d.plantings.some(p => p.bedId === bed.id);
   const now = empty ? null : readyPlanOf(bed, d.plantings);
   if ((!empty && !now) || bed.cols * bed.rows < READY_FROM) return null;
   const choose = (id: string | null, said: string) => {
-    if (attempt(() => setReadyPlan(bed.id, id), "Couldn't change the plan")) AccessibilityInfo.announceForAccessibility(said);
+    if (!attempt(() => setReadyPlan(bed.id, id), "Couldn't change the plan")) return;
+    AccessibilityInfo.announceForAccessibility(said);
+    toTop(); // the squares that just filled are up there, and with large text they are off the screen
   };
   if (now) {
     return (

@@ -1,5 +1,5 @@
 // Shared building blocks. Text grows with the phone's text size (Dynamic Type); buttons grow with it.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import {
   Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, type TextInputProps, type TextProps, useWindowDimensions, View,
   type ViewStyle,
@@ -29,13 +29,19 @@ export function useClock(ms: number): number {
 
 export const HEADING_MAX = 1.6;
 
+const ToTop = createContext<() => void>(() => undefined);
+/** Scrolls the page back to its top, for when what was just tapped changed something further up. */
+export const useToTop = () => useContext(ToTop);
+
 export function Screen({ children, edges = ['top', 'left', 'right'], footer }: {
   children: ReactNode; edges?: ('top' | 'left' | 'right' | 'bottom')[]; footer?: ReactNode;
 }) {
   const st = useSt();
+  const scroll = useRef<ScrollView>(null);
+  const toTop = () => scroll.current?.scrollTo({ y: 0, animated: true });
   return (
     <SafeAreaView style={st.screen} edges={edges}>
-      <ScrollView testID="scroll" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ScrollView ref={scroll} testID="scroll" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[st.scroll, footer ? { paddingBottom: 24 } : null]} keyboardShouldPersistTaps="handled"><ToTop value={toTop}>{children}</ToTop></ScrollView>
       {footer}
     </SafeAreaView>
   );

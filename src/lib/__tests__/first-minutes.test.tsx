@@ -2,7 +2,7 @@
 // bed can be filled in one tap, the frost question comes with something to date and asks where you garden first, and the
 // next date is said on the bed and on the Garden page.
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import * as fakeRouter from '../../../test-support/fake-router';
 import Garden from '../../app/(tabs)/index';
@@ -107,6 +107,13 @@ describe('the first bed', () => {
     expect(screen.getByText(/tallest plants are along the top edge/)).toBeTruthy();
     await tap('Get my dates');
     expect(went()).toEqual([['push', '/frost']]);
+  });
+  test('choosing a plan brings the filled squares back into view: with large text the plans sit below them', async () => {
+    const scrollTo = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype.scrollTo;
+    await open();
+    scrollTo.mockClear();
+    await fireEvent.press(screen.getByTestId('ready-summer'));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: true }]]);
   });
   test('the plans can be swapped or taken out until a square is changed by hand; then they are gone', async () => {
     const b = await open();

@@ -16,7 +16,8 @@ from PIL import Image
 # A blank or splash-only screen is below 0.005; the sparsest real screen (the empty garden) has a title, a card and tabs.
 FLOOR = 0.01
 EXPECTED = ['01-welcome', '02-frost', '03-garden', '04-bed-planted', '05-todo', '06-after-restart', '07-settings',
-            '08-pro-locked', '09-after-delete']
+            '08-pro-locked', '09-after-delete', '10-new-bed', '11-ready-plan', '12-where-you-garden', '13-bed-with-dates',
+            '14-every-date', '15-garden-next']
 
 
 def ink(path):
