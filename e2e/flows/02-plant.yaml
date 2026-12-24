@@ -28,6 +28,15 @@ name: Plant two squares
 - extendedWaitUntil:
     visible: "Search crops"
     timeout: 15000
+# 1.2.0: what is already in a bed is offered first.
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'yes'}
+    commands:
+      - assertVisible: "Already in your beds"
+      - assertVisible:
+          id: "used-tomato"
+      - takeScreenshot: 04b-crops-in-beds
 - tapOn: "Search crops"
 - inputText: "carrot"
 - tapOn:

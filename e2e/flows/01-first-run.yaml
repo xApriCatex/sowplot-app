@@ -1,4 +1,6 @@
 # First launch from nothing: the welcome, a 4 x 4 bed, then frost dates from the "UK, south" preset, saved.
+# From 1.2.0 the bed opens itself; this flow closes the app there, so the bed must be on the Garden page when it is opened
+# again. The version on the App Store, which the upgrade run starts with, goes to the frost page straight away instead.
 # run.sh then checks the app's own database holds one bed and the preset's frost dates.
 appId: app.sowplot
 name: First run makes a bed and sets frost dates
@@ -15,16 +17,36 @@ name: First run makes a bed and sets frost dates
     visible: "Your first bed"
     timeout: 15000
 - tapOn: "Make a 4 × 4 bed"
-- extendedWaitUntil:
-    visible: "Last spring frost"
-    timeout: 15000
-# Scroll all the way down first and let the page stop moving: a tap made while the scroll still glides misses
-# (run 46147480906 tapped "UK, south" mid-glide and nothing was chosen).
-- scrollUntilVisible:
-    element: "Save"
-    direction: DOWN
-    timeout: 15000
-- scroll
+- runFlow:
+    when:
+      true: ${NEW_BUILD == 'yes'}
+    commands:
+      - extendedWaitUntil:
+          visible: ".*0 of 16 squares planted"
+          timeout: 15000
+      - takeScreenshot: 01b-bed-opened
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Set frost dates"
+          timeout: 60000
+      - tapOn: "Set frost dates"
+      - extendedWaitUntil:
+          visible: 'Where do you garden\?'
+          timeout: 15000
+- runFlow:
+    when:
+      true: ${NEW_BUILD != 'yes'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Last spring frost"
+          timeout: 15000
+      # Scroll all the way down first and let the page stop moving: a tap made while the scroll still glides misses
+      # (run 46147480906 tapped "UK, south" mid-glide and nothing was chosen).
+      - scrollUntilVisible:
+          element: "Save"
+          direction: DOWN
+          timeout: 15000
+      - scroll
 - waitForAnimationToEnd
 - tapOn: "UK, south"
 - extendedWaitUntil:

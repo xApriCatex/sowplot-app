@@ -125,6 +125,13 @@ driver_never_started() {
   [ -n "$L" ] && tail -3 "$L" | grep -q "XCUITest driver status check"
 }
 
+# A flow's own steps for the new build must have run (their picture is there): a branch skipped by mistake proves nothing.
+ran_new_steps() {
+  [ "$NEW_BUILD" = yes ] || return 0
+  find "$OUT/$F" -name "$1.png" | grep -q . && return 0
+  echo "FAILED: the steps for the new version in $F did not run"; return 1
+}
+
 # The flows, in order (APP-CHECKLIST 43ag): every one must exist and run, and a flow file not in this list fails.
 FLOWS="01-first-run 02-plant 03-todo 04-after-restart 05-pro-locked 06-delete-bed 07-first-visit"
 FAILED=0
@@ -148,11 +155,13 @@ for F in $FLOWS; do
     echo "Installed now: $NOW_V"
     UPDATED=1
   fi
+  # Steps for what only the new version has: skipped while the upgrade run is still on the version from the App Store.
+  NEW_BUILD=yes; [ -n "$OLD_APP" ] && [ "$UPDATED" = 0 ] && NEW_BUILD=no
   FLOW="$HERE/flows/$F.yaml"
   echo "==== $F ===="
   if [ ! -f "$FLOW" ]; then echo "FAILED: flow $F.yaml is missing"; FAILED=1; continue; fi
   for TRY in 1 2; do
-    maestro --device "$UDID" test "$FLOW" \
+    maestro --device "$UDID" test "$FLOW" -e NEW_BUILD=$NEW_BUILD \
       --test-output-dir="$OUT/$F" --debug-output="$OUT/$F/debug" --flatten-debug-output \
       --format=JUNIT --output="$OUT/$F.xml" 2>&1 | tee "$OUT/$F.console"
     CODE=${PIPESTATUS[0]}  # the console is kept: a driver that never starts leaves its words only there
@@ -191,9 +200,11 @@ for F in $FLOWS; do
   # What the app really stored after each flow: the screen saying it is not proof that it was saved.
   case "$F" in
     01-*)
+      ran_new_steps 01b-bed-opened || { FAILED=1; break; }
       check_rows "holds one 4 x 4 bed and no squares" "1|4|4|0;" "select count(*), max(json_extract(json, '\$.cols')), max(json_extract(json, '\$.rows')), (select count(*) from item where kind = 'planting') from item where kind = 'bed'" || { FAILED=1; break; }
       check_rows "kept the UK, south frost dates" '"04-20"|"10-25";' "select (select json from item where kind = 'setting' and id = 'lastFrost'), (select json from item where kind = 'setting' and id = 'firstFrost')" || { FAILED=1; break; } ;;
     02-*)
+      ran_new_steps 04b-crops-in-beds || FAILED=1
       check_rows "holds the two planted squares" "0|tomato;1|carrot;" "select json_extract(json, '\$.cell'), json_extract(json, '\$.crop') from item where kind = 'planting' order by 1" || { FAILED=1; break; } ;;
     03-*)
       check_rows "holds the tomato's indoor sowing ticked" "1;" "select count(*) from item where kind = 'done' and id like '%:tomato:indoor'" || FAILED=1 ;;
@@ -204,6 +215,10 @@ for F in $FLOWS; do
       check_rows "unchanged after looking at Pro" "1|2;" "select (select count(*) from item where kind = 'bed'), (select count(*) from item where kind = 'planting')" || FAILED=1 ;;
     06-*)
       check_rows "holds no bed and no square after Delete" "0|0;" "select (select count(*) from item where kind = 'bed'), (select count(*) from item where kind = 'planting')" || FAILED=1 ;;
+    07-*)
+      check_rows "holds the ready plan: one 4 x 4 bed, 16 squares, 7 crops" "1|4|4|16|7;" "select count(*), max(json_extract(json, '\$.cols')), max(json_extract(json, '\$.rows')), (select count(*) from item where kind = 'planting'), (select count(distinct json_extract(json, '\$.crop')) from item where kind = 'planting') from item where kind = 'bed'" || FAILED=1
+      check_rows "kept the UK, south frost dates" '"04-20"|"10-25";' "select (select json from item where kind = 'setting' and id = 'lastFrost'), (select json from item where kind = 'setting' and id = 'firstFrost')" || FAILED=1
+      check_rows "noted exactly one ask for a rating" "1;" "select json from item where kind = 'setting' and id = 'rateAsked'" || FAILED=1 ;;
   esac
 done
 
