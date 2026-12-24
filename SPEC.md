@@ -16,7 +16,7 @@ frost date. Works offline, no account, one payment instead of a subscription.
 | Limits found only after the work is done | Free limit said on the store page, the Garden screen and the Pro screen |
 | Gardens lost on a new phone or after an update | Kept on the phone (in its iCloud backup) plus a free backup file; restore is free |
 | Wrong frost dates or zones from a ZIP/location | You type your own last and first frost dates; "my area has no frost" is a choice; nothing is guessed |
-| Hard setup | Two steps: frost date, then a bed size. A 4 x 4 bed is the default |
+| Hard setup | One step: a bed size (4 x 4 is the default). A ready plan fills it in one tap; the frost dates are asked for once there is something to date |
 | Celsius / metric | Feet or centimetres (30 cm squares) |
 | Search the crop list | Searchable picker and crop list |
 | How many plants per square | Every square shows its count (square-foot spacing) |
@@ -37,15 +37,26 @@ frost date. Works offline, no account, one payment instead of a subscription.
 ## Screens
 
 - **Garden** (tab): every bed as a small grid of coloured squares; the frost card (your dates, or "set your frost
-  date"); Add a bed; Settings.
+  dates" once there is a bed); the next job and when it is due; Add a bed; Print.
 - **Bed**: the grid. Tap an empty square to pick a crop (searchable, with "also fill the other empty squares"); tap a
-  planted one for its square page (crop, count, variety, change, clear). Rename, resize, delete.
+  planted one for its square page (crop, count, variety, change, clear). Rename, resize, delete. An empty bed offers
+  three ready plans (A bit of everything, Salad bed, Summer bed) at its own size, tall crops along one edge; they can
+  be swapped or taken out until a square is changed by hand. A planted bed shows its next three jobs, or asks where
+  you garden.
 - **To do** (tab): this season's jobs from your frost date, grouped by week: start indoors, plant out, sow, first
   harvest. Overdue ones on top. Tick one, or tick all in a week. Without a frost date it says how to set one.
 - **Crops** (tab): the crop list with search; each crop's page has spacing, frost hardiness, timing and, with a
   frost date, your own dates.
 - **Settings**: frost dates (or no frost), feet/cm, Pro, backup, restore, privacy. (No "delete everything" button: deleting the app does that, and each bed can be deleted on its own.)
-- **Welcome**: the promise, then the frost date (with where to find it), then the garden.
+- **Frost dates**: "Where do you garden?" (rough examples by region) first, your own dates below, "no frost" last.
+- **Welcome**: the promise, then a bed size (or skip), then straight into that bed.
+
+## The rating request
+
+Apple's own prompt, on the Garden page, after looking for four seconds or more at a planned bed (half its squares or more)
+with its dates; once more after twenty ticked jobs. A ready plan nobody has touched counts only once its dates were looked
+through on the To do list. The moment is kept in memory only and lapses when the app or the page is left, after two
+minutes, and at any message, question or price page. `src/lib/rate.ts` holds the rules.
 
 ## Rules for the numbers
 
