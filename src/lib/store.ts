@@ -7,7 +7,7 @@ import * as db from './db';
 import { cropOf, resized } from './garden';
 import { READY_PLANS, readyPlanOf, readySquares } from './ready-plans';
 import {
-  asksUsed, type Bed, blank, type Data, FREE_BEDS, isOwnCrop, MAX_BEDS, NAME_MAX, newId, okSide, OWN_MAX, type Planting, type Settings, VARIETY_MAX,
+  asksUsed, type Bed, blank, byHand, type Data, FREE_BEDS, isOwnCrop, MAX_BEDS, NAME_MAX, newId, okSide, OWN_MAX, type Planting, type Settings, VARIETY_MAX,
 } from './model';
 import { isPro, NEEDS_PRO } from './pro';
 import { AppError } from './error-words';
@@ -55,8 +55,8 @@ export const useData = (): Data => useSyncExternalStore(subscribe, () => data, (
 export const getData = (): Data => data;
 /** True while the saved garden could not be read. */
 export const gardenUnreadable = () => readFailed;
-/** True while everything saved could be read, and nothing on screen says otherwise. */
-export const gardenWell = () => !readFailed && !notice.problem;
+/** True while everything saved could be read. Asks storage itself: tapping the warning away does not mend what is missing. */
+export const gardenWell = () => !readFailed && !db.loadProblem();
 
 // Recheck the saved rows, independent of the dismissible launch notice.
 export function fileData() {
@@ -102,8 +102,9 @@ export function updateBed(id: string, next: { name: string; cols: number; rows: 
   const b = data.beds.find(x => x.id === id);
   if (!b) throw new AppError('That bed has been deleted.');
   if (!okSide(next.cols) || !okSide(next.rows)) throw new AppError('A bed is 1 to 12 squares each way.');
-  const nb: Bed = { ...b, name: cleanName(next.name, NAME_MAX) || b.name, cols: next.cols, rows: next.rows, updatedAt: Date.now() };
-  const { kept, lost } = b.cols === nb.cols && b.rows === nb.rows ? { kept: [], lost: [] } : resized(b, nb.cols, nb.rows, data.plantings);
+  const sameSize = b.cols === next.cols && b.rows === next.rows; // a new name alone leaves a ready plan untouched
+  const nb: Bed = { ...(sameSize ? b : byHand(b)), name: cleanName(next.name, NAME_MAX) || b.name, cols: next.cols, rows: next.rows, updatedAt: Date.now() };
+  const { kept, lost } = sameSize ? { kept: [], lost: [] } : resized(b, nb.cols, nb.rows, data.plantings);
   store(() => db.batch(() => {
     db.put('bed', nb.id, nb);
     db.del('planting', lost.map(p => p.id));
@@ -121,6 +122,14 @@ export function deleteBed(id: string) {
 }
 
 // ---- squares ----
+/** Saves a change made by hand to a bed's squares and, in the same step, drops its note of a ready plan: from here on the
+ *  bed is the gardener's own. Returns the beds as they are then. */
+function saveByHand(bedId: string, step: () => void): Bed[] {
+  const noted = data.beds.find(b => b.id === bedId && b.readyPlan !== undefined);
+  store(() => db.batch(() => { step(); if (noted) db.put('bed', noted.id, byHand(noted)); }));
+  return noted ? data.beds.map(b => (b.id === bedId ? byHand(b) : b)) : data.beds;
+}
+
 /** Plants a crop in the given squares of a bed. A square that already has this crop keeps its variety. */
 export function plant(bedId: string, cells: readonly number[], crop: string) {
   const b = data.beds.find(x => x.id === bedId);
@@ -134,13 +143,14 @@ export function plant(bedId: string, cells: readonly number[], crop: string) {
     const old = byCell.get(cell);
     return old ? { ...old, crop, variety: old.crop === crop ? old.variety : '', updatedAt: now } : { id: newId(), bedId, cell, crop, variety: '', updatedAt: now };
   });
-  store(() => db.batch(() => put.forEach(p => db.put('planting', p.id, p))));
+  const beds = saveByHand(bedId, () => put.forEach(p => db.put('planting', p.id, p)));
   const ids = new Set(put.map(p => p.id));
-  commit({ plantings: [...data.plantings.filter(p => !ids.has(p.id)), ...put] });
+  commit({ beds, plantings: [...data.plantings.filter(p => !ids.has(p.id)), ...put] });
 }
 
-/** Fills a bed with a ready-made plan, every square in one step, or empties it again (null). Only an empty bed, or one
- *  still exactly as a ready-made plan left it, is touched: nothing the gardener chose is ever replaced. */
+/** Fills a bed with a ready-made plan, every square in one step, or empties it again (null), and notes on the bed which
+ *  plan it was. Only an empty bed, or one a ready-made plan filled and nobody changed since, is touched: nothing the
+ *  gardener chose is ever replaced. */
 export function setReadyPlan(bedId: string, planId: string | null) {
   const b = data.beds.find(x => x.id === bedId);
   if (!b) throw new AppError('That bed has been deleted.');
@@ -152,20 +162,22 @@ export function setReadyPlan(bedId: string, planId: string | null) {
   if (planId !== null && !next) throw new AppError('That plan is not in this version of Sowplot.');
   const at = Date.now();
   const put: Planting[] = next ? readySquares(next, b).map((crop, cell) => ({ id: newId(), bedId, cell, crop, variety: '', updatedAt: at })) : [];
+  const nb: Bed = next ? { ...b, readyPlan: next.id } : byHand(b);
   store(() => db.batch(() => {
     db.del('planting', old.map(p => p.id));
     put.forEach(p => db.put('planting', p.id, p));
+    db.put('bed', nb.id, nb);
   }));
-  commit({ plantings: [...data.plantings.filter(p => p.bedId !== bedId), ...put] });
+  commit({ beds: data.beds.map(x => (x.id === bedId ? nb : x)), plantings: [...data.plantings.filter(p => p.bedId !== bedId), ...put] });
 }
 
 export function clearSquares(bedId: string, cells: readonly number[]) {
   const set = new Set(cells);
   const gone = data.plantings.filter(p => p.bedId === bedId && set.has(p.cell));
   if (!gone.length) return;
-  store(() => db.del('planting', gone.map(p => p.id)));
+  const beds = saveByHand(bedId, () => db.del('planting', gone.map(p => p.id)));
   const ids = new Set(gone.map(p => p.id));
-  commit({ plantings: data.plantings.filter(p => !ids.has(p.id)) });
+  commit({ beds, plantings: data.plantings.filter(p => !ids.has(p.id)) });
 }
 
 export function setVariety(bedId: string, cell: number, variety: string) {
@@ -174,8 +186,8 @@ export function setVariety(bedId: string, cell: number, variety: string) {
   const v = cleanName(variety, VARIETY_MAX);
   if (v === p.variety) return;
   const next = { ...p, variety: v, updatedAt: Date.now() };
-  store(() => db.put('planting', next.id, next));
-  commit({ plantings: data.plantings.map(x => (x.id === p.id ? next : x)) });
+  const beds = saveByHand(bedId, () => db.put('planting', next.id, next));
+  commit({ beds, plantings: data.plantings.map(x => (x.id === p.id ? next : x)) });
 }
 
 // ---- jobs ----

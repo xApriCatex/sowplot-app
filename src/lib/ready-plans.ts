@@ -26,12 +26,18 @@ export function readySquares(plan: ReadyPlan, b: Pick<Bed, 'cols' | 'rows'>): st
   return out;
 }
 
-/** The plan a bed holds exactly as it was filled in, or null once anything in it was changed, named or cleared. */
+/**
+ * The ready plan that filled this bed and that nobody has touched since, or null. The bed's own note says which: the same
+ * squares planted by hand are the gardener's. The note goes at the first change by hand (store.ts); the squares are still
+ * compared, and must all be from the same moment, because 1.1.1 keeps the note when it changes a bed from a 1.2.0 backup.
+ */
 export function readyPlanOf(b: Bed, plantings: readonly Planting[]): ReadyPlan | null {
+  const plan = READY_PLANS.find(r => r.id === b.readyPlan);
+  if (!plan) return null;
   const own = plantings.filter(p => p.bedId === b.id);
-  if (own.length !== b.cols * b.rows || own.some(p => p.variety)) return null;
+  if (own.length !== b.cols * b.rows || own.some(p => p.variety || p.updatedAt !== own[0].updatedAt)) return null;
   const at = new Map(own.map(p => [p.cell, p.crop]));
-  return READY_PLANS.find(r => readySquares(r, b).every((crop, cell) => at.get(cell) === crop)) ?? null;
+  return readySquares(plan, b).every((crop, cell) => at.get(cell) === crop) ? plan : null;
 }
 
 /** What a plan puts in this bed, in words: "Tomato, basil, bush beans". */

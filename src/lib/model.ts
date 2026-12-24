@@ -2,7 +2,12 @@
 import { type Crop, CROPS, type Group, type Hardiness, type Step } from './crops';
 import { okMonthDay } from './dates';
 
-export type Bed = { id: string; name: string; cols: number; rows: number; createdAt: number; updatedAt: number };
+export type Bed = {
+  id: string; name: string; cols: number; rows: number; createdAt: number; updatedAt: number;
+  /** The ready plan that filled this bed (ready-plans.ts), kept only until anything in it is changed by hand. Not there on
+   *  any other bed, nor on one from before 1.2.0: those count as planted by hand. */
+  readyPlan?: string;
+};
 /** One square of one bed. `cell` counts across then down: row * cols + col. */
 export type Planting = { id: string; bedId: string; cell: number; crop: string; variety: string; updatedAt: number };
 export type Units = 'ft' | 'cm';
@@ -80,6 +85,15 @@ function okOwnTimings(t: Crop['timings']): boolean {
 
 export const isDone = (k: unknown, v: unknown) => str(k) && /^\d{4}:[a-z0-9-]+:(indoor|transplant|sow|plant|harvest)$/.test(k) && str(v) && realDay(v);
 
+/** The bed as planted by hand: without the note of a ready plan. */
+export function byHand(b: Bed): Bed {
+  const next = { ...b };
+  delete next.readyPlan;
+  return next;
+}
+/** A damaged note costs only the note, never the bed. */
+const cleanBed = (b: Bed): Bed => (b.readyPlan === undefined || (str(b.readyPlan) && !!b.readyPlan && b.readyPlan.length <= NAME_MAX) ? b : byHand(b));
+
 /** Keeps the first of each id: a second row with the same id would silently replace the first in storage. */
 function firstById<T extends { id: string }>(list: T[]): T[] {
   const seen = new Set<string>();
@@ -108,7 +122,7 @@ type Raw = { beds?: unknown[]; plantings?: unknown[]; done?: unknown; own?: unkn
 
 /** Keeps only what makes sense, and counts the rest (a damaged file) so the app can say so. */
 export function checkData(raw: Raw): { data: Data; bad: number } {
-  const beds = firstById((raw.beds ?? []).filter(isBed)).slice(0, MAX_BEDS);
+  const beds = firstById((raw.beds ?? []).filter(isBed)).slice(0, MAX_BEDS).map(cleanBed);
   const bedById = new Map(beds.map(b => [b.id, b]));
   const own = firstById((raw.own ?? []).filter(isOwnCrop)).slice(0, OWN_MAX);
   const known = new Set([...CROPS.map(c => c.id), ...own.map(c => c.id)]);
